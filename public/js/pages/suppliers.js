@@ -1,6 +1,5 @@
 const SuppliersPage = {
   data: [],
-  invoices: [],
 
   render() {
     return `<div class="page">
@@ -14,7 +13,9 @@ const SuppliersPage = {
 
   async load() {
     try {
-      [this.data, this.invoices] = await Promise.all([API.getSuppliers(), API.getInvoices()]);
+      // Spend now arrives with each supplier, aggregated on the real foreign key
+      // rather than matched on name.
+      this.data = await API.getSuppliers();
       this.renderGrid();
     } catch (e) { toast('Failed to load suppliers: ' + e.message, 'error'); }
   },
@@ -27,8 +28,6 @@ const SuppliersPage = {
         <button class="btn btn-primary" onclick="SuppliersPage.openForm()">Add first supplier</button>
       </div>`; return;
     }
-    const spendMap = {};
-    this.invoices.forEach(i => { spendMap[i.supplier] = (spendMap[i.supplier] || 0) + parseFloat(i.amount); });
     grid.innerHTML = this.data.map(s => `
       <div class="supplier-card">
         <div class="flex-between mb-14">
@@ -41,7 +40,8 @@ const SuppliersPage = {
         ${s.terms ? `<div class="text-sm">Terms: ${s.terms}</div>` : ''}
         ${s.notes ? `<div class="text-sm" style="margin-top:6px;font-style:italic">${s.notes}</div>` : ''}
         <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-          <span class="text-sm">Spend: <strong style="color:var(--text)">${fmtEur(spendMap[s.name] || 0)}</strong></span>
+          <span class="text-sm">Spend: <strong style="color:var(--text)">${fmtEur(s.total_spend)}</strong>
+            · ${s.invoice_count} invoice${parseInt(s.invoice_count, 10) === 1 ? '' : 's'}</span>
           <div class="flex gap-8">
             <button class="btn btn-ghost btn-sm" onclick="SuppliersPage.openForm(${s.id})">Edit</button>
             <button class="btn btn-danger btn-sm" onclick="SuppliersPage.delete(${s.id})">Del</button>
@@ -103,6 +103,9 @@ const SuppliersPage = {
       await API.deleteSupplier(id);
       this.data = this.data.filter(s => s.id !== id);
       this.renderGrid(); toast('Supplier deleted');
-    } catch (e) { toast('Error: ' + e.message, 'error'); }
+    } catch (e) {
+      // The server refuses when invoices still reference the supplier, and says why.
+      toast(e.message, 'error');
+    }
   }
 };

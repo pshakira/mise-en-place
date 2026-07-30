@@ -1,3 +1,5 @@
+const CATEGORIES = ['Proteins','Vegetables','Dairy','Grains','Oils & Fats','Spices','Other'];
+
 const InventoryPage = {
   data: [],
   suppliers: [],
@@ -6,7 +8,7 @@ const InventoryPage = {
   render() {
     return `<div class="page">
       <div class="page-header flex-between">
-        <div><h2>Inventory</h2><p>Stock levels, costs, nutrition &amp; allergens</p></div>
+        <div><h2>Inventory</h2><p>Units, yield, cost, nutrition &amp; allergens</p></div>
         <div class="flex gap-8">
           <button class="btn btn-ghost btn-sm" onclick="InventoryPage.exportCSV()">Export CSV</button>
           <button class="btn btn-primary" onclick="InventoryPage.openForm()">+ Add Item</button>
@@ -20,7 +22,7 @@ const InventoryPage = {
           </div>
           <select style="width:150px" onchange="InventoryPage.filter('category', this.value)">
             <option value="">All Categories</option>
-            ${['Proteins','Vegetables','Dairy','Grains','Oils & Fats','Spices','Other'].map(c=>`<option>${c}</option>`).join('')}
+            ${CATEGORIES.map(c=>`<option>${c}</option>`).join('')}
           </select>
           <select style="width:140px" onchange="InventoryPage.filter('lowOnly', this.value==='1')">
             <option value="">All Stock</option><option value="1">Low Stock Only</option>
@@ -29,8 +31,12 @@ const InventoryPage = {
       </div>
       <div class="card">
         <div class="tbl-wrap"><table class="tbl">
-          <thead><tr><th>Item</th><th>Category</th><th>Unit</th><th>Stock</th><th>Min</th><th>Cost/Unit</th><th>Cal/100g</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Allergens</th><th></th></tr></thead>
-          <tbody id="inv-tbody"><tr><td colspan="12">${pageLoading()}</td></tr></tbody>
+          <thead><tr>
+            <th>Item</th><th>Category</th><th>Buy as</th><th>Cost / buy unit</th>
+            <th>Cost / recipe unit</th><th>Yield</th><th>Stock</th><th>Min</th>
+            <th>Allergens</th><th></th>
+          </tr></thead>
+          <tbody id="inv-tbody"><tr><td colspan="10">${pageLoading()}</td></tr></tbody>
         </table></div>
       </div>
     </div>`;
@@ -46,10 +52,11 @@ const InventoryPage = {
   filter(key, val) { this.filters[key] = val; this.renderTable(); },
 
   filtered() {
+    const text = String(this.filters.text || '').toLowerCase();
     return this.data.filter(i =>
-      (!this.filters.text || [i.name, i.category, i.sku].some(f => (f||'').toLowerCase().includes(this.filters.text.toLowerCase()))) &&
+      (!text || [i.name, i.category, i.sku].some(f => (f||'').toLowerCase().includes(text))) &&
       (!this.filters.category || i.category === this.filters.category) &&
-      (!this.filters.lowOnly || parseFloat(i.stock) <= parseFloat(i.min_stock))
+      (!this.filters.lowOnly || i.low_stock)
     );
   },
 
@@ -57,71 +64,103 @@ const InventoryPage = {
     const rows = this.filtered();
     document.getElementById('inv-tbody').innerHTML = rows.length
       ? rows.map(i => {
-          const low = parseFloat(i.stock) <= parseFloat(i.min_stock);
-          const allergens = (i.allergens || []).slice(0, 3).map(a => `<span class="tag tag-allergen" style="font-size:9px;margin:1px">${a}</span>`).join('');
+          const allergens = allergenTags((i.allergens || []).slice(0, 3), 'font-size:9px;margin:1px');
           const more = (i.allergens || []).length > 3 ? `<span class="text-sm">+${i.allergens.length - 3}</span>` : '';
+          const traces = (i.traces || []).length ? `<span class="text-sm" title="May contain: ${i.traces.join(', ')}"> ⚠${i.traces.length}</span>` : '';
           return `<tr>
             <td class="strong">${i.name}${i.sku ? `<br><span class="text-sm">${i.sku}</span>` : ''}</td>
-            <td><span class="tag tag-cat">${i.category}</span></td>
-            <td class="text-sm">${i.unit}</td>
-            <td style="color:${low?'var(--red)':'var(--text)'};font-weight:${low?600:400}">${i.stock}${low?' ⚠':''}</td>
-            <td class="text-sm">${i.min_stock}</td>
+            <td><span class="tag tag-cat">${i.category || '—'}</span></td>
+            <td class="text-sm">${i.purchase_unit} → ${fmt(i.units_per_purchase, 0)} ${i.recipe_unit}</td>
             <td>${fmtEur(i.cost)}</td>
-            <td>${i.cal || 0}</td>
-            <td>${i.protein || 0}g</td>
-            <td>${i.carbs || 0}g</td>
-            <td>${i.fat || 0}g</td>
-            <td style="white-space:normal;max-width:120px">${allergens}${more}</td>
+            <td title="Includes ${fmt(i.yield_percent,0)}% yield">${fmtUnitCost(i.cost_per_recipe_unit)}<span class="text-sm"> /${i.recipe_unit}</span></td>
+            <td class="text-sm">${fmt(i.yield_percent, 0)}%</td>
+            <td style="color:${i.low_stock?'var(--red)':'var(--text)'};font-weight:${i.low_stock?600:400}">
+              ${fmt(i.stock, 1)} ${i.recipe_unit}${i.low_stock?' ⚠':''}
+            </td>
+            <td class="text-sm">${fmt(i.min_stock, 1)}</td>
+            <td style="white-space:normal;max-width:130px">${allergens}${more}${traces}</td>
             <td>
+              <button class="btn btn-ghost btn-sm" onclick="InventoryPage.openStock(${i.id})">Stock</button>
               <button class="btn btn-ghost btn-sm" onclick="InventoryPage.openForm(${i.id})">Edit</button>
               <button class="btn btn-danger btn-sm" onclick="InventoryPage.delete(${i.id})">Del</button>
             </td>
           </tr>`;
         }).join('')
-      : '<tr><td colspan="12" class="empty-state">No items found</td></tr>';
+      : '<tr><td colspan="10" class="empty-state">No items found</td></tr>';
   },
 
   openForm(id) {
     const item = id ? this.data.find(i => i.id === id) : null;
-    const supOpts = this.suppliers.map(s => `<option value="${s.id}" ${item?.supplier_id==s.id?'selected':''}>${s.name}</option>`).join('');
+    const supOpts = this.suppliers.map(s =>
+      `<option value="${s.id}" ${item && String(item.supplier_id) === String(s.id) ? 'selected' : ''}>${s.name}</option>`).join('');
 
     openModal(`
       <h3>${item ? 'Edit Item' : 'Add Inventory Item'}</h3>
       <div class="form-row form-row-3 mb-14">
         <div class="form-group"><label>Item Name</label><input id="f-name" value="${item?.name||''}" placeholder="Chicken Breast"></div>
         <div class="form-group"><label>Category</label>
-          <select id="f-category">${['Proteins','Vegetables','Dairy','Grains','Oils & Fats','Spices','Other'].map(c=>`<option ${item?.category===c?'selected':''}>${c}</option>`).join('')}</select>
+          <select id="f-category">${optionsHTML(CATEGORIES, item?.category)}</select>
         </div>
         <div class="form-group"><label>Supplier</label>
           <select id="f-supplier"><option value="">— None —</option>${supOpts}</select>
         </div>
       </div>
+
+      <hr class="divider">
+      <p class="form-note">How you buy it vs. how you cook with it. One purchase unit
+      equals the conversion below in recipe units — e.g. buy in <em>kg</em>, cook in
+      <em>g</em>, conversion 1000.</p>
       <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Unit</label>
-          <select id="f-unit">${['kg','g','L','mL','units','portions'].map(u=>`<option ${item?.unit===u?'selected':''}>${u}</option>`).join('')}</select>
+        <div class="form-group"><label>Purchase unit</label>
+          <select id="f-purchase-unit">${optionsHTML(PURCHASE_UNITS, item?.purchase_unit || 'kg')}</select>
         </div>
-        <div class="form-group"><label>Current Stock</label><input type="number" id="f-stock" value="${item?.stock||0}" step="0.01"></div>
-        <div class="form-group"><label>Min Stock Level</label><input type="number" id="f-min-stock" value="${item?.min_stock||0}" step="0.01"></div>
+        <div class="form-group"><label>Recipe unit</label>
+          <select id="f-recipe-unit">${optionsHTML(RECIPE_UNITS, item?.recipe_unit || 'g')}</select>
+        </div>
+        <div class="form-group"><label>Recipe units per purchase unit</label>
+          <input type="number" id="f-conversion" value="${item?.units_per_purchase ?? 1000}" step="0.001" min="0.001">
+        </div>
       </div>
-      <div class="form-row form-row-2 mb-14">
-        <div class="form-group"><label>Cost per Unit (€)</label><input type="number" id="f-cost" value="${item?.cost||0}" step="0.01"></div>
+      <div class="form-row form-row-3 mb-14">
+        <div class="form-group"><label>Cost per purchase unit (€)</label>
+          <input type="number" id="f-cost" value="${item?.cost ?? 0}" step="0.01">
+          <span class="form-hint">Overwritten by the latest invoice line for this item.</span>
+        </div>
+        <div class="form-group"><label>Yield % (as-purchased → edible)</label>
+          <input type="number" id="f-yield" value="${item?.yield_percent ?? 100}" step="1" min="1" max="100">
+          <span class="form-hint">80% means 1 kg bought gives 800 g usable.</span>
+        </div>
         <div class="form-group"><label>SKU / Ref</label><input id="f-sku" value="${item?.sku||''}" placeholder="Optional"></div>
       </div>
+      <div class="form-row form-row-2 mb-14">
+        <div class="form-group"><label>Min stock level (recipe units)</label>
+          <input type="number" id="f-min-stock" value="${item?.min_stock ?? 0}" step="0.01">
+        </div>
+        <div class="form-group"><label>Current stock</label>
+          <input value="${item ? fmt(item.stock, 2) + ' ' + item.recipe_unit : '0'}" disabled>
+          <span class="form-hint">Set by stock movements, not edited here.</span>
+        </div>
+      </div>
+
       <hr class="divider">
-      <p style="font-size:12px;color:var(--text3);margin-bottom:12px">Nutritional values per 100g or 100mL</p>
+      <p class="form-note">Nutritional values per 100 recipe units, for the edible portion.</p>
       <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Calories (kcal)</label><input type="number" id="f-cal" value="${item?.cal||0}"></div>
-        <div class="form-group"><label>Protein (g)</label><input type="number" id="f-protein" value="${item?.protein||0}"></div>
-        <div class="form-group"><label>Carbohydrates (g)</label><input type="number" id="f-carbs" value="${item?.carbs||0}"></div>
+        <div class="form-group"><label>Calories (kcal)</label><input type="number" id="f-cal" value="${item?.cal ?? 0}"></div>
+        <div class="form-group"><label>Protein (g)</label><input type="number" id="f-protein" value="${item?.protein ?? 0}"></div>
+        <div class="form-group"><label>Carbohydrates (g)</label><input type="number" id="f-carbs" value="${item?.carbs ?? 0}"></div>
       </div>
       <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Fat (g)</label><input type="number" id="f-fat" value="${item?.fat||0}"></div>
-        <div class="form-group"><label>Fiber (g)</label><input type="number" id="f-fiber" value="${item?.fiber||0}"></div>
-        <div class="form-group"><label>Sodium (mg)</label><input type="number" id="f-sodium" value="${item?.sodium||0}"></div>
+        <div class="form-group"><label>Fat (g)</label><input type="number" id="f-fat" value="${item?.fat ?? 0}"></div>
+        <div class="form-group"><label>Fiber (g)</label><input type="number" id="f-fiber" value="${item?.fiber ?? 0}"></div>
+        <div class="form-group"><label>Sodium (mg)</label><input type="number" id="f-sodium" value="${item?.sodium ?? 0}"></div>
       </div>
+
       <hr class="divider">
-      <p style="font-size:12px;color:var(--text3);margin-bottom:10px">Allergens (EU 14)</p>
-      ${allergenCheckboxesHTML(item?.allergens || [])}
+      <p class="form-note">Allergens present (EU 14). These propagate automatically to every recipe using this item.</p>
+      ${allergenCheckboxesHTML(item?.allergens || [], 'allergens')}
+      <p class="form-note" style="margin-top:14px">May contain (cross-contamination traces).</p>
+      ${allergenCheckboxesHTML(item?.traces || [], 'traces')}
+
       <div class="modal-footer">
         <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
         <button class="btn btn-primary" onclick="InventoryPage.save(${id||'null'})">Save Item</button>
@@ -132,8 +171,10 @@ const InventoryPage = {
     const data = {
       name: document.getElementById('f-name').value,
       category: document.getElementById('f-category').value,
-      unit: document.getElementById('f-unit').value,
-      stock: parseFloat(document.getElementById('f-stock').value) || 0,
+      purchase_unit: document.getElementById('f-purchase-unit').value,
+      recipe_unit: document.getElementById('f-recipe-unit').value,
+      units_per_purchase: parseFloat(document.getElementById('f-conversion').value) || 1,
+      yield_percent: parseFloat(document.getElementById('f-yield').value) || 100,
       min_stock: parseFloat(document.getElementById('f-min-stock').value) || 0,
       cost: parseFloat(document.getElementById('f-cost').value) || 0,
       sku: document.getElementById('f-sku').value,
@@ -144,13 +185,105 @@ const InventoryPage = {
       fat: parseFloat(document.getElementById('f-fat').value) || 0,
       fiber: parseFloat(document.getElementById('f-fiber').value) || 0,
       sodium: parseFloat(document.getElementById('f-sodium').value) || 0,
-      allergens: getCheckedAllergens(),
+      allergens: getCheckedAllergens('allergens'),
+      traces: getCheckedAllergens('traces'),
     };
+    if (!data.name.trim()) return toast('Item name is required', 'error');
     try {
-      if (id) { const u = await API.updateItem(id, data); this.data = this.data.map(i => i.id === id ? u : i); }
-      else { const c = await API.createItem(data); this.data.push(c); }
+      if (id) {
+        const updated = await API.updateItem(id, data);
+        this.data = this.data.map(i => i.id === id ? updated : i);
+      } else {
+        this.data.push(await API.createItem(data));
+        this.data.sort((a, b) => a.name.localeCompare(b.name));
+      }
       closeModal(); this.renderTable();
       toast(id ? 'Item updated' : 'Item created');
+    } catch (e) { toast('Error: ' + e.message, 'error'); }
+  },
+
+  // Stock changes only ever go through the ledger, so this is a movement form
+  // plus the history that produced the current level.
+  async openStock(id) {
+    const item = this.data.find(i => i.id === id);
+    let movements = [];
+    try { movements = await API.getMovements(id); }
+    catch (e) { toast('Could not load movements: ' + e.message, 'error'); }
+
+    openModal(`
+      <h3>${item.name} — Stock</h3>
+      <div class="card-sm mb-14">
+        <div class="stat-label">Current level</div>
+        <div style="font-size:20px;font-family:'Playfair Display',serif">
+          ${fmt(item.stock, 2)} <span class="text-sm">${item.recipe_unit}</span>
+        </div>
+      </div>
+      <div class="form-row form-row-3 mb-14">
+        <div class="form-group"><label>Movement</label>
+          <select id="f-kind" onchange="InventoryPage.onKindChange()">
+            <option value="prep">Prep (use)</option>
+            <option value="waste">Waste</option>
+            <option value="delivery">Delivery (no invoice)</option>
+            <option value="stocktake">Stocktake (count)</option>
+          </select>
+        </div>
+        <div class="form-group"><label id="f-qty-label">Quantity (${item.recipe_unit})</label>
+          <input type="number" id="f-qty" step="0.01" placeholder="0">
+        </div>
+        <div class="form-group"><label>Date</label>
+          <input type="date" id="f-occurred" value="${new Date().toISOString().slice(0,10)}">
+        </div>
+      </div>
+      <div class="form-group mb-14"><label>Note</label>
+        <input id="f-note" placeholder="Optional — why did this move?">
+      </div>
+      <p class="form-note">Prep and waste always reduce stock; the sign is applied for you.
+      A stocktake records the correction between your count and the ledger.</p>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+        <button class="btn btn-primary" onclick="InventoryPage.saveMovement(${id})">Record</button>
+      </div>
+
+      <hr class="divider">
+      <p class="text-sm" style="text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">History</p>
+      <div class="tbl-wrap"><table class="nutr-table">
+        <thead><tr><th>Date</th><th>Kind</th><th>Change</th><th>Note</th></tr></thead>
+        <tbody>${movements.length ? movements.map(m => `<tr>
+          <td>${fmtDate(m.occurred_at)}</td>
+          <td><span class="tag tag-cat">${m.kind}</span></td>
+          <td style="color:${parseFloat(m.qty) < 0 ? 'var(--red)' : 'var(--green)'}">
+            ${parseFloat(m.qty) > 0 ? '+' : ''}${fmt(m.qty, 2)} ${m.recipe_unit}
+          </td>
+          <td style="white-space:normal">${m.note || '—'}</td>
+        </tr>`).join('') : '<tr><td colspan="4" class="empty-state">No movements yet</td></tr>'}</tbody>
+      </table></div>
+    `, { wide: true });
+  },
+
+  onKindChange() {
+    const kind = document.getElementById('f-kind').value;
+    const label = document.getElementById('f-qty-label');
+    label.textContent = kind === 'stocktake' ? 'Counted level' : 'Quantity';
+  },
+
+  async saveMovement(id) {
+    const kind = document.getElementById('f-kind').value;
+    const value = parseFloat(document.getElementById('f-qty').value);
+    if (!Number.isFinite(value)) return toast('Enter a quantity', 'error');
+
+    const body = {
+      item_id: id,
+      kind,
+      note: document.getElementById('f-note').value || null,
+      occurred_at: document.getElementById('f-occurred').value || null,
+    };
+    if (kind === 'stocktake') body.counted = value; else body.qty = value;
+
+    try {
+      const result = await API.createMovement(body);
+      this.data = this.data.map(i => i.id === id ? { ...i, stock: result.stock, low_stock: parseFloat(result.stock) <= parseFloat(i.min_stock) } : i);
+      closeModal(); this.renderTable();
+      toast('Movement recorded');
     } catch (e) { toast('Error: ' + e.message, 'error'); }
   },
 
@@ -160,13 +293,18 @@ const InventoryPage = {
       await API.deleteItem(id);
       this.data = this.data.filter(i => i.id !== id);
       this.renderTable(); toast('Item deleted');
-    } catch (e) { toast('Error: ' + e.message, 'error'); }
+    } catch (e) { toast(e.message, 'error'); }
   },
 
   exportCSV() {
     const csv = toCSV(
-      ['Name','Category','Unit','Stock','Min Stock','Cost/Unit','Cal/100g','Protein','Carbs','Fat','Fiber','Sodium','Allergens'],
-      this.data.map(i => [i.name, i.category, i.unit, i.stock, i.min_stock, i.cost, i.cal, i.protein, i.carbs, i.fat, i.fiber, i.sodium, (i.allergens||[]).join('; ')])
+      ['Name','Category','Purchase unit','Recipe unit','Units per purchase','Yield %',
+       'Cost per purchase unit','Cost per recipe unit','Stock','Min stock',
+       'Cal/100','Protein','Carbs','Fat','Fiber','Sodium','Allergens','May contain'],
+      this.data.map(i => [i.name, i.category, i.purchase_unit, i.recipe_unit,
+        i.units_per_purchase, i.yield_percent, i.cost, fmt(i.cost_per_recipe_unit, 4),
+        i.stock, i.min_stock, i.cal, i.protein, i.carbs, i.fat, i.fiber, i.sodium,
+        (i.allergens||[]).join('; '), (i.traces||[]).join('; ')])
     );
     downloadCSV(csv, 'inventory.csv');
     toast('Inventory exported');

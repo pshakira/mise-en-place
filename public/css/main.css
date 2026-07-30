@@ -40,6 +40,9 @@ h1,h2,h3{font-family:'Playfair Display',serif}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+/* Grid items default to min-width:auto, so a wide child (a table with a
+   min-width) stretches its track and defeats the .tbl-wrap scroller. */
+.grid-2>*,.grid-3>*,.grid-4>*{min-width:0}
 .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px}
 .stat-label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--text3);margin-bottom:7px}
 .stat-value{font-family:'Playfair Display',serif;font-size:26px;color:var(--text);font-weight:500}
@@ -71,6 +74,9 @@ label{font-size:11px;color:var(--text3);margin-bottom:4px;display:block;letter-s
 /* Tables */
 .tbl-wrap{overflow-x:auto}
 .tbl{width:100%;border-collapse:collapse;min-width:500px}
+/* Few short columns — let it compress instead of forcing a scroller that hides
+   centred empty-state text. */
+.tbl-compact{min-width:0}
 .tbl th{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--text3);text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);font-weight:500;white-space:nowrap}
 .tbl td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);white-space:nowrap}
 .tbl tr:last-child td{border-bottom:none}
@@ -127,6 +133,51 @@ label{font-size:11px;color:var(--text3);margin-bottom:4px;display:block;letter-s
 .recipe-card-header{background:var(--accent-dim);padding:14px}
 .recipe-card-body{padding:14px}
 .supplier-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r2);padding:14px}
+
+/* Form guidance */
+.form-note{font-size:11px;color:var(--text3);line-height:1.6;margin-bottom:10px}
+.form-note em{color:var(--text2);font-style:normal;font-weight:500}
+.form-hint{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.4}
+
+/* Editable line rows (invoice lines, recipe ingredients) */
+.line-rows{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+.line-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) 90px 90px 76px 34px;gap:7px;align-items:center}
+.line-row-ing{grid-template-columns:minmax(0,1fr) 100px 70px 34px}
+.line-row select,.line-row input{width:100%;min-width:0}
+.line-total{font-size:12px;color:var(--text2);text-align:right;white-space:nowrap}
+.line-unit{font-size:11px;color:var(--text3);white-space:nowrap}
+.totals-row{display:flex;align-items:center;gap:10px;justify-content:flex-end;
+  padding-top:10px;border-top:1px solid var(--border);font-size:13px}
+
+/* Invoice photo extraction */
+.extract-box{background:var(--surface2);border:1px dashed var(--border2);border-radius:var(--r);padding:14px}
+.extract-box .spinner{width:12px;height:12px;vertical-align:-1px;margin-right:4px}
+
+/* "May contain" reads as a weaker signal than a declared allergen */
+.tag-trace{background:var(--surface3);color:var(--accent);border:1px dashed var(--border2)}
+
+/* Narrow layouts. The card grids are fixed column counts, which overflow once the
+   viewport drops below roughly a laptop — visible in a split pane, and on the phone
+   the invoice-photo flow implies. */
+@media (max-width: 1000px){
+  .grid-4{grid-template-columns:repeat(2,1fr)}
+  .grid-3{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width: 760px){
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr}
+  .page{padding:18px 16px}
+  .sidebar{width:64px}
+  .sidebar-logo,.nav-section,.nav-footer{display:none}
+  .nav-item{justify-content:center;padding:10px 0;font-size:0;gap:0}
+  .nav-item svg{width:18px;height:18px}
+  .modal{width:100%;padding:20px 16px}
+  .modal-wide{width:100%}
+  .modal-bg{padding:12px}
+  .line-row,.line-row-ing{grid-template-columns:1fr 1fr;gap:6px}
+  .line-total{text-align:left}
+  .allergen-grid{grid-template-columns:1fr 1fr}
+  .form-row-2,.form-row-3{grid-template-columns:1fr}
+}
 
 /* Toast */
 #toast-container{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:999}

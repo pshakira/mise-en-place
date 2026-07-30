@@ -2,6 +2,7 @@ const PAGES = {
   dashboard: DashboardPage,
   invoices:  InvoicesPage,
   suppliers: SuppliersPage,
+  prices:    PricesPage,
   inventory: InventoryPage,
   recipes:   RecipesPage,
 };
