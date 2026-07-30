@@ -21,16 +21,30 @@ const API = {
 
   // Invoices
   getInvoices:       ()      => API.request('GET',    '/invoices'),
+  getInvoice:        (id)    => API.request('GET',    `/invoices/${id}`),
   createInvoice:     (data)  => API.request('POST',   '/invoices', data),
   updateInvoice:     (id, d) => API.request('PUT',    `/invoices/${id}`, d),
   deleteInvoice:     (id)    => API.request('DELETE', `/invoices/${id}`),
+  // Returns a draft for review. Saves nothing.
+  extractInvoice:    (b64, mediaType) =>
+                        API.request('POST', '/invoices/extract',
+                                    { image_base64: b64, media_type: mediaType }),
 
   // Inventory
   getInventory:      ()      => API.request('GET',    '/inventory'),
   createItem:        (data)  => API.request('POST',   '/inventory', data),
   updateItem:        (id, d) => API.request('PUT',    `/inventory/${id}`, d),
-  updateStock:       (id, s) => API.request('PATCH',  `/inventory/${id}/stock`, { stock: s }),
   deleteItem:        (id)    => API.request('DELETE', `/inventory/${id}`),
+
+  // Stock ledger — the only way stock levels change
+  getMovements:      (itemId) =>
+                        API.request('GET', '/stock/movements' + (itemId ? `?item_id=${itemId}` : '')),
+  createMovement:    (data)  => API.request('POST',   '/stock/movements', data),
+
+  // Prices
+  getPriceChanges:   (threshold = 0) =>
+                        API.request('GET', `/prices/changes?threshold=${threshold}`),
+  getPriceHistory:   (itemId) => API.request('GET', `/prices/history/${itemId}`),
 
   // Recipes
   getRecipes:        ()      => API.request('GET',    '/recipes'),
