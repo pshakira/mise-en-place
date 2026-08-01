@@ -210,6 +210,87 @@ async function call(method, path, body) {
   inv = (await call('GET', '/inventory')).json.find(i => i.id === onionId);
   near('cost fell back to the next most recent line', inv.cost, 12.0);
 
+  console.log('\n== invoice lines reproduce the Invoice Records sheet ==');
+  // Three real rows from that sheet, with its own computed values as the
+  // expectations. Columns are named as they appear there.
+  const makro = await call('POST', '/suppliers', { name: 'MAKRO', category: 'Dry Goods' });
+  // The agreed price is the Ingredients cost sheet's Price/kg, i.e. the pack
+  // price divided by the pack size. Stored that way so an invoice cannot
+  // overwrite the benchmark it is being measured against.
+  const sheetItems = [
+    // name,        pack size (G), pack price, agreed €/kg (N = price/pack), IVA (Q)
+    ['MANTEIGA',    1, 7.19, 7.19, 0.06],
+    ['LEITE (1L)',  1, 0.74, 0.74, 0.06],
+    ['NATAS',       2, 5.80, 2.90, 0.06],
+  ];
+  const sheetIds = {};
+  for (const [name, pack, packPrice, agreed, vat] of sheetItems) {
+    const res = await call('POST', '/inventory', {
+      name, purchase_unit: 'kg', recipe_unit: 'g', units_per_purchase: 1000,
+      pack_quantity: pack, pack_price: packPrice, vat_rate: vat,
+    });
+    sheetIds[name] = res.json.id;
+    near(`${name}: agreed price derived from the pack`, res.json.cost, agreed);
+  }
+
+  const sheetInvoice = await call('POST', '/invoices', {
+    num: '14570', supplier_id: makro.json.id, date: '2024-03-01', amount: 150.24,
+    lines: [
+      // Item, Quantity of unit (H), Total Price without IVA (J)
+      { item_id: sheetIds['MANTEIGA'],   units_on_invoice: 6,  line_total: 45.72 },
+      { item_id: sheetIds['LEITE (1L)'], units_on_invoice: 12, line_total: 8.90 },
+      { item_id: sheetIds['NATAS'],      units_on_invoice: 14, line_total: 95.62 },
+    ],
+  });
+  ok('create sheet-shaped invoice -> 201', sheetInvoice.status === 201, sheetInvoice.json);
+
+  const detail = (await call('GET', `/invoices/${sheetInvoice.json.id}`)).json;
+  const byName = n => detail.lines.find(l => l.item_name === n);
+
+  const manteiga = byName('MANTEIGA');
+  near('MANTEIGA weight per unit (G)', manteiga.weight_per_unit, 1);
+  near('MANTEIGA total weight (I = G*H)', manteiga.qty, 6);
+  near('MANTEIGA price per kg (K = J/I)', manteiga.unit_price, 7.62);
+  near('MANTEIGA agreed price (N)', manteiga.agreed_price, 7.19);
+  near('MANTEIGA variation € (O = N-K)', manteiga.variation_abs, -0.43);
+  near('MANTEIGA variation % (P = O/N)', manteiga.variation_pct, -0.05980528512, 1e-8);
+  near('MANTEIGA IVA € (R = Q*J)', manteiga.vat_amount, 2.7432);
+  near('MANTEIGA total to pay (S = J+R)', manteiga.total_to_pay, 48.4632);
+
+  const leite = byName('LEITE (1L)');
+  near('LEITE total weight (I)', leite.qty, 12);
+  near('LEITE price per kg (K)', leite.unit_price, 0.7416666667, 1e-8);
+  near('LEITE variation € (O)', leite.variation_abs, -0.001666666667, 1e-8);
+
+  const natas = byName('NATAS');
+  near('NATAS total weight (I = 2 x 14)', natas.qty, 28);
+  near('NATAS price per kg (K)', natas.unit_price, 3.415);
+  near('NATAS variation € (O)', natas.variation_abs, -0.515);
+  near('NATAS variation % (P)', natas.variation_pct, -0.1775862069, 1e-8);
+  near('NATAS IVA € (R)', natas.vat_amount, 5.7372);
+  near('NATAS total to pay (S)', natas.total_to_pay, 101.3572);
+
+  // Negative variation means charged above the agreed price — the sheet's sign.
+  ok('all three lines flagged as above agreed price',
+     [manteiga, leite, natas].every(l => parseFloat(l.variation_abs) < 0));
+
+  const invoiceRow = (await call('GET', '/invoices')).json.find(i => i.id === sheetInvoice.json.id);
+  near('invoice net total', invoiceRow.lines_total, 45.72 + 8.90 + 95.62);
+  near('invoice IVA total', invoiceRow.vat_total, (45.72 + 8.90 + 95.62) * 0.06);
+  near('invoice total to pay', invoiceRow.total_to_pay, (45.72 + 8.90 + 95.62) * 1.06);
+
+  console.log('\n== discount (sheet L, M and the S variant that uses it) ==');
+  const discounted = await call('PUT', `/invoices/${sheetInvoice.json.id}`, {
+    num: '14570', supplier_id: makro.json.id, date: '2024-03-01', amount: 45.72,
+    lines: [{ item_id: sheetIds['MANTEIGA'], units_on_invoice: 6, line_total: 45.72, discount_percent: 0.1 }],
+  });
+  ok('update with a discount -> 200', discounted.status === 200, discounted.json);
+  const withDiscount = (await call('GET', `/invoices/${sheetInvoice.json.id}`)).json.lines[0];
+  near('total with discount (M = J*(1-L))', withDiscount.total_with_discount, 41.148);
+  // The sheet charges IVA on the pre-discount total, so R is unchanged by L.
+  near('IVA still on the pre-discount total (R = Q*J)', withDiscount.vat_amount, 2.7432);
+  near('total to pay (S = J*(1-L)+R)', withDiscount.total_to_pay, 43.8912);
+
   console.log('\n== extraction reports it is unconfigured ==');
   const ex = await call('POST', '/invoices/extract', { image_base64: 'AAAA', media_type: 'image/png' });
   ok('extract without API key -> 501', ex.status === 501, ex.json);

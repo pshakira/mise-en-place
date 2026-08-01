@@ -31,24 +31,77 @@ function readHeader(body) {
   };
 }
 
+// Two accepted shapes, because the sheet and the original API describe a line
+// from opposite ends:
+//
+//   sheet    units_on_invoice (H) + line_total (J)  -> qty and unit_price derived
+//   original qty + unit_price                       -> line_total derived
+//
+// Either way qty and unit_price end up stored, so the stock ledger and
+// price-change detection keep working unchanged.
 function readLines(body) {
   const lines = Array.isArray(body.lines) ? body.lines : [];
   return lines
-    .filter(line => num(line.qty) > 0)
     .map(line => ({
       item_id: line.item_id || null,
       description: line.description || null,
-      qty: num(line.qty),
-      unit_price: num(line.unit_price),
-    }));
+      units_on_invoice: line.units_on_invoice == null || line.units_on_invoice === ''
+        ? null : num(line.units_on_invoice),
+      qty: line.qty == null || line.qty === '' ? null : num(line.qty),
+      unit_price: line.unit_price == null || line.unit_price === ''
+        ? null : num(line.unit_price),
+      line_total: line.line_total == null || line.line_total === ''
+        ? null : num(line.line_total),
+      discount_percent: line.discount_percent == null || line.discount_percent === ''
+        ? null : num(line.discount_percent),
+    }))
+    .filter(line => num(line.units_on_invoice) > 0 || num(line.qty) > 0);
+}
+
+// Fills in whichever of qty / unit_price / line_total was not supplied.
+// Needs the database because the sheet's "Weight per unit" is a lookup into the
+// item master — here, inventory.pack_quantity.
+async function resolveLines(client, lines) {
+  const itemIds = [...new Set(lines.map(l => l.item_id).filter(Boolean))];
+  const packs = new Map();
+  if (itemIds.length) {
+    const { rows } = await client.query(
+      'SELECT id, pack_quantity FROM inventory WHERE id = ANY($1::int[])',
+      [itemIds]
+    );
+    for (const row of rows) packs.set(row.id, row.pack_quantity);
+  }
+
+  return lines.map(line => {
+    // Sheet column I: total weight = weight per unit x units on the invoice.
+    // An item with no recorded pack size counts as one purchase unit per pack,
+    // which keeps the arithmetic honest instead of silently producing zero.
+    const packSize = num(packs.get(line.item_id)) || 1;
+    const qty = line.units_on_invoice != null
+      ? line.units_on_invoice * packSize
+      : num(line.qty);
+
+    // Sheet column J is typed; the original shape derives it instead.
+    const lineTotal = line.line_total != null
+      ? line.line_total
+      : qty * num(line.unit_price);
+
+    // Sheet column K.
+    const unitPrice = qty > 0 ? lineTotal / qty : 0;
+
+    return { ...line, qty, line_total: lineTotal, unit_price: unitPrice };
+  });
 }
 
 async function insertLines(client, invoiceId, lines) {
   for (const line of lines) {
     await client.query(
-      `INSERT INTO invoice_lines (invoice_id, item_id, description, qty, unit_price)
-       VALUES ($1,$2,$3,$4,$5)`,
-      [invoiceId, line.item_id, line.description, line.qty, line.unit_price]
+      `INSERT INTO invoice_lines
+         (invoice_id, item_id, description, units_on_invoice, qty, unit_price,
+          line_total, discount_percent)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [invoiceId, line.item_id, line.description, line.units_on_invoice,
+       line.qty, line.unit_price, line.line_total, line.discount_percent]
     );
   }
 }
@@ -64,16 +117,28 @@ async function reproject(client, invoiceId, extraItemIds = []) {
   return affected;
 }
 
+// IVA is charged on the pre-discount total (sheet: R = Q * J), and the amount due
+// applies the discount to the net (S = J * (1 - L) + R). Both are reproduced
+// exactly, including the fact that discounting does not reduce the tax.
 const LIST_SQL = `
   SELECT inv.*,
          s.name AS supplier_name,
-         COALESCE(agg.lines_total, 0) AS lines_total,
-         COALESCE(agg.line_count, 0)  AS line_count
+         COALESCE(agg.lines_total, 0)  AS lines_total,
+         COALESCE(agg.line_count, 0)   AS line_count,
+         COALESCE(agg.vat_total, 0)    AS vat_total,
+         COALESCE(agg.total_to_pay, 0) AS total_to_pay
     FROM invoices inv
     LEFT JOIN suppliers s ON s.id = inv.supplier_id
     LEFT JOIN (
-      SELECT invoice_id, SUM(line_total) AS lines_total, COUNT(*) AS line_count
-        FROM invoice_lines GROUP BY invoice_id
+      SELECT l.invoice_id,
+             SUM(l.line_total) AS lines_total,
+             COUNT(*)          AS line_count,
+             SUM(COALESCE(i.vat_rate, 0) * l.line_total) AS vat_total,
+             SUM(l.line_total * (1 - COALESCE(l.discount_percent, 0))
+                 + COALESCE(i.vat_rate, 0) * l.line_total) AS total_to_pay
+        FROM invoice_lines l
+        LEFT JOIN inventory i ON i.id = l.item_id
+       GROUP BY l.invoice_id
     ) agg ON agg.invoice_id = inv.id
 `;
 
@@ -103,10 +168,43 @@ router.get('/:id', async (req, res) => {
     const { rows } = await pool.query(`${LIST_SQL} WHERE inv.id = $1`, [req.params.id]);
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
 
+    // Every derived column from the sheet, computed rather than stored.
+    // variation is agreed minus invoiced, so a NEGATIVE figure means the
+    // supplier charged more than the agreed price — the sheet's convention.
+    //
+    // The benchmark is the pack-derived price, NOT inventory.cost. cost is
+    // overwritten from the newest invoice line, so comparing an invoice against
+    // it would compare the invoice with itself and always report no variation.
+    // pack_price / pack_quantity is the manually maintained figure — the sheet's
+    // Price/kg — and invoices never touch it. Mirrors derivePackUnitPrice()
+    // in server/lib/pricing.js.
     const { rows: lines } = await pool.query(
-      `SELECT l.*, i.name AS item_name, i.purchase_unit
+      `SELECT l.*,
+              i.name          AS item_name,
+              i.purchase_unit,
+              i.pack_quantity AS weight_per_unit,          -- sheet G
+              a.agreed_price,                              -- sheet N
+              i.vat_rate,                                  -- sheet Q
+              (a.agreed_price - l.unit_price)            AS variation_abs,   -- sheet O
+              CASE WHEN a.agreed_price > 0
+                   THEN (a.agreed_price - l.unit_price) / a.agreed_price
+                   END                                   AS variation_pct,   -- sheet P
+              l.line_total * (1 - COALESCE(l.discount_percent, 0))
+                                                         AS total_with_discount, -- sheet M
+              COALESCE(i.vat_rate, 0) * l.line_total     AS vat_amount,      -- sheet R
+              l.line_total * (1 - COALESCE(l.discount_percent, 0))
+                + COALESCE(i.vat_rate, 0) * l.line_total AS total_to_pay     -- sheet S
          FROM invoice_lines l
          LEFT JOIN inventory i ON i.id = l.item_id
+         LEFT JOIN LATERAL (
+           SELECT CASE
+                    WHEN i.pack_quantity > 0 AND i.pack_price IS NOT NULL
+                    THEN i.pack_price / i.pack_quantity
+                    -- No pack pricing recorded: fall back to cost, which an
+                    -- invoice will have overwritten, so the variation reads zero.
+                    ELSE i.cost
+                  END AS agreed_price
+         ) a ON TRUE
         WHERE l.invoice_id = $1
         ORDER BY l.id ASC`,
       [req.params.id]
@@ -130,7 +228,7 @@ router.post('/', async (req, res) => {
       HEADER_FIELDS.map(field => header[field])
     );
     const invoice = rows[0];
-    await insertLines(client, invoice.id, lines);
+    await insertLines(client, invoice.id, await resolveLines(client, lines));
     await reproject(client, invoice.id);
     await client.query('COMMIT');
     res.status(201).json(invoice);
@@ -166,7 +264,7 @@ router.put('/:id', async (req, res) => {
 
     // Delivery movements cascade from invoice_lines, so this clears them too.
     await client.query('DELETE FROM invoice_lines WHERE invoice_id=$1', [req.params.id]);
-    await insertLines(client, req.params.id, lines);
+    await insertLines(client, req.params.id, await resolveLines(client, lines));
     await reproject(client, req.params.id, previousItemIds);
 
     await client.query('COMMIT');

@@ -32,9 +32,10 @@ const InvoicesPage = {
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr>
             <th>Invoice #</th><th>Supplier</th><th>Date</th><th>Due</th>
-            <th>Total</th><th>Lines</th><th>Category</th><th>Status</th><th></th>
+            <th>Net</th><th>IVA</th><th>To pay</th><th>Lines</th>
+            <th>Category</th><th>Status</th><th></th>
           </tr></thead>
-          <tbody id="inv-tbody"><tr><td colspan="9">${pageLoading()}</td></tr></tbody>
+          <tbody id="inv-tbody"><tr><td colspan="11">${pageLoading()}</td></tr></tbody>
         </table></div>
       </div>
     </div>`;
@@ -79,7 +80,9 @@ const InvoicesPage = {
           <td>${i.supplier_name || '<span class="text-sm">— none —</span>'}</td>
           <td>${fmtDate(i.date)}</td>
           <td style="color:${i.status==='Overdue'?'var(--red)':'inherit'}">${fmtDate(i.due)}</td>
-          <td class="strong">${fmtEur(i.amount)}</td>
+          <td>${fmtEur(i.amount)}</td>
+          <td class="text-sm">${fmtEur(i.vat_total)}</td>
+          <td class="strong">${fmtEur(i.total_to_pay)}</td>
           <td class="text-sm">
             ${parseInt(i.line_count, 10) || 0}
             ${!i.reconciled ? `<span class="tag tag-overdue" style="font-size:9px"
@@ -92,7 +95,7 @@ const InvoicesPage = {
             <button class="btn btn-danger btn-sm" onclick="InvoicesPage.delete(${i.id})">Del</button>
           </td>
         </tr>`).join('')
-      : '<tr><td colspan="9" class="empty-state">No invoices found</td></tr>';
+      : '<tr><td colspan="11" class="empty-state">No invoices found</td></tr>';
   },
 
   async openForm(id) {
@@ -144,9 +147,10 @@ const InvoicesPage = {
           <input type="date" id="f-date" value="${inv?.date ? fmtDate(inv.date) : ''}"></div>
         <div class="form-group"><label>Due Date</label>
           <input type="date" id="f-due" value="${inv?.due ? fmtDate(inv.due) : ''}"></div>
-        <div class="form-group"><label>Header total (€)</label>
+        <div class="form-group"><label>Header total, net of IVA (€)</label>
           <input type="number" id="f-amount" value="${inv?.amount ?? ''}" placeholder="0.00" step="0.01"
-                 oninput="InvoicesPage.updateTotals()"></div>
+                 oninput="InvoicesPage.updateTotals()">
+          <span class="form-hint">Checked against the sum of the lines.</span></div>
       </div>
       <div class="form-row form-row-2 mb-14">
         <div class="form-group"><label>Status</label>
@@ -161,8 +165,10 @@ const InvoicesPage = {
       <div class="flex-between mb-14">
         <div>
           <strong style="font-size:13px">Line items</strong>
-          <p class="form-note" style="margin:2px 0 0">Quantities in the item's purchase unit.
-          Stock-linked lines set that item's latest price and record a delivery.</p>
+          <p class="form-note" style="margin:2px 0 0">Enter how many units the invoice lists and the
+          line total net of IVA — price per unit, IVA and the variation against the
+          agreed price are worked out. Stock-linked lines set that item's latest
+          price and record a delivery.</p>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="InvoicesPage.addLineRow()">+ Add line</button>
       </div>
@@ -175,14 +181,21 @@ const InvoicesPage = {
       </div>`, { wide: true });
 
     if (inv && inv.lines && inv.lines.length) {
-      inv.lines.forEach(l => this.addLineRow(l.item_id, l.description, l.qty, l.unit_price));
+      // Older lines were entered in purchase units rather than packs; fall back
+      // to qty so they still load and edit correctly.
+      inv.lines.forEach(l => this.addLineRow(
+        l.item_id, l.description, l.units_on_invoice ?? l.qty, l.line_total,
+        l.discount_percent == null ? '' : fmt(l.discount_percent * 100, 2).replace(/\.?0+$/, '')));
     } else {
       this.addLineRow();
     }
     this.updateTotals();
   },
 
-  addLineRow(itemId = '', description = '', qty = '', unitPrice = '') {
+  // Inputs match the Invoice Records sheet: the item, how many units were
+  // delivered (H), and the line total net of IVA (J). Price per unit, variation
+  // against the agreed price, and IVA are worked out from those.
+  addLineRow(itemId = '', description = '', units = '', lineTotal = '', discountPercent = '') {
     const rowId = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
     this.lineRows.push(rowId);
 
@@ -197,9 +210,12 @@ const InvoicesPage = {
         <option value="">— not a stock item —</option>${opts}
       </select>
       <input data-role="description" placeholder="Description as printed" value="${(description || '').replace(/"/g, '&quot;')}">
-      <input data-role="qty" type="number" step="0.001" placeholder="Qty" value="${qty}" oninput="InvoicesPage.updateTotals()">
-      <input data-role="price" type="number" step="0.0001" placeholder="Unit €" value="${unitPrice}" oninput="InvoicesPage.updateTotals()">
-      <span data-role="total" class="line-total">—</span>
+      <input data-role="units" type="number" step="0.001" placeholder="Units" value="${units}" oninput="InvoicesPage.updateTotals()">
+      <input data-role="total" type="number" step="0.01" placeholder="Total €" value="${lineTotal}" oninput="InvoicesPage.updateTotals()">
+      <input data-role="discount" type="number" step="0.1" min="0" max="100" placeholder="Disc %"
+             title="Discount on this line, as a percentage" value="${discountPercent}"
+             oninput="InvoicesPage.updateTotals()">
+      <span data-role="derived" class="line-derived">—</span>
       <button class="btn btn-danger btn-sm" style="padding:5px;justify-content:center"
               onclick="InvoicesPage.removeLineRow('${rowId}')">✕</button>`;
     document.getElementById('line-rows').appendChild(row);
@@ -218,43 +234,86 @@ const InvoicesPage = {
     for (const rowId of this.lineRows) {
       const row = document.getElementById('line-' + rowId);
       if (!row) continue;
-      const qty = parseFloat(row.querySelector('[data-role=qty]').value);
-      if (!Number.isFinite(qty) || qty <= 0) continue;
+      const units = parseFloat(row.querySelector('[data-role=units]').value);
+      if (!Number.isFinite(units) || units <= 0) continue;
+      const discount = row.querySelector('[data-role=discount]').value;
       lines.push({
         item_id: row.querySelector('[data-role=item]').value || null,
         description: row.querySelector('[data-role=description]').value || null,
-        qty,
-        unit_price: parseFloat(row.querySelector('[data-role=price]').value) || 0,
+        units_on_invoice: units,
+        line_total: parseFloat(row.querySelector('[data-role=total]').value) || 0,
+        // Entered as a percentage, stored as the fraction the sheet uses.
+        discount_percent: discount === '' ? null : parseFloat(discount) / 100,
         _rowId: rowId,
       });
     }
     return lines;
   },
 
-  // Live reconciliation: the header total and the lines should agree before saving.
+  // Live preview of the sheet's derived columns while typing. The server
+  // recomputes all of this on save and on read — this is only so the variation
+  // is visible before you commit the line, not a second source of truth.
   updateTotals() {
     const totalsEl = document.getElementById('f-totals');
     if (!totalsEl) return;
 
-    let linesTotal = 0;
+    let net = 0, vat = 0, due = 0;
+
     for (const rowId of this.lineRows) {
       const row = document.getElementById('line-' + rowId);
       if (!row) continue;
-      const qty = parseFloat(row.querySelector('[data-role=qty]').value) || 0;
-      const price = parseFloat(row.querySelector('[data-role=price]').value) || 0;
-      const lineTotal = qty * price;
-      row.querySelector('[data-role=total]').textContent = lineTotal ? fmtEur(lineTotal) : '—';
-      linesTotal += lineTotal;
+
+      const itemId = row.querySelector('[data-role=item]').value;
+      const item = this.inventory.find(i => String(i.id) === String(itemId));
+      const units = parseFloat(row.querySelector('[data-role=units]').value) || 0;
+      const lineTotal = parseFloat(row.querySelector('[data-role=total]').value) || 0;
+      const discount = (parseFloat(row.querySelector('[data-role=discount]').value) || 0) / 100;
+
+      // Sheet I: total quantity = pack size x units.
+      const packSize = item && item.pack_quantity != null ? parseFloat(item.pack_quantity) : 1;
+      const qty = units * (packSize || 1);
+      // Sheet K.
+      const perUnit = qty > 0 ? lineTotal / qty : 0;
+      const rate = item && item.vat_rate != null ? parseFloat(item.vat_rate) : 0;
+
+      net += lineTotal;
+      // Sheet R: IVA is charged on the pre-discount total.
+      vat += lineTotal * rate;
+      // Sheet S.
+      due += lineTotal * (1 - discount) + lineTotal * rate;
+
+      const cell = row.querySelector('[data-role=derived]');
+      if (!lineTotal || !qty) { cell.innerHTML = '—'; continue; }
+
+      // Sheet O and P: agreed minus invoiced, so negative means overcharged.
+      // The benchmark is the pack-derived price, not cost — cost is overwritten
+      // by the newest invoice, which would compare this line against itself.
+      const agreed = item
+        ? parseFloat(item.pack_unit_price ?? item.cost)
+        : 0;
+      let variation = '';
+      if (agreed > 0) {
+        const pct = (agreed - perUnit) / agreed * 100;
+        const over = pct < -0.05;
+        const flat = Math.abs(pct) <= 0.05;
+        variation = flat
+          ? '<span class="text-sm">at agreed price</span>'
+          : `<span style="color:${over ? 'var(--red)' : 'var(--green)'};font-size:10px">
+               ${over ? '▲' : '▼'} ${fmt(Math.abs(pct), 1)}% vs agreed</span>`;
+      }
+      cell.innerHTML = `<span class="text-sm">${fmtUnitCost(perUnit)}/${item ? item.purchase_unit : 'unit'}</span>
+        <br>${variation}`;
     }
 
     const header = parseFloat(document.getElementById('f-amount').value) || 0;
-    const diff = linesTotal - header;
+    const diff = net - header;
     const matches = Math.abs(diff) < 0.01;
     totalsEl.innerHTML = `
-      <span class="text-sm">Lines total</span>
-      <strong>${fmtEur(linesTotal)}</strong>
-      ${linesTotal || header ? `<span style="color:${matches ? 'var(--green)' : 'var(--red)'};font-size:11px">
-        ${matches ? '✓ matches header total' : `≠ header total by ${fmtEur(Math.abs(diff))}`}
+      <span class="text-sm">Net ${fmtEur(net)}</span>
+      <span class="text-sm">+ IVA ${fmtEur(vat)}</span>
+      <strong>= ${fmtEur(due)} to pay</strong>
+      ${net || header ? `<span style="color:${matches ? 'var(--green)' : 'var(--red)'};font-size:11px">
+        ${matches ? '✓ net matches header' : `≠ header by ${fmtEur(Math.abs(diff))}`}
       </span>` : ''}`;
   },
 
@@ -305,7 +364,9 @@ const InvoicesPage = {
         l.suggested_item_id || '',
         l.description || '',
         l.quantity || '',
-        l.unit_price || ''
+        // Extraction is told to report the printed line total and to leave
+        // unit_price at 0 rather than dividing, so prefer the total.
+        l.line_total || (l.quantity && l.unit_price ? l.quantity * l.unit_price : '')
       ));
     } else {
       this.addLineRow();
@@ -349,9 +410,11 @@ const InvoicesPage = {
 
   exportCSV() {
     const csv = toCSV(
-      ['Invoice #','Supplier','Date','Due','Header total','Lines total','Reconciled','Category','Status','Notes'],
+      ['Invoice #','Supplier','Date','Due','Header total (net)','Lines total (net)',
+       'IVA','Total to pay','Reconciled','Category','Status','Notes'],
       this.data.map(i => [i.num, i.supplier_name, fmtDate(i.date), fmtDate(i.due),
-        i.amount, i.lines_total, i.reconciled ? 'yes' : 'no', i.category, i.status, i.notes])
+        i.amount, i.lines_total, fmt(i.vat_total), fmt(i.total_to_pay),
+        i.reconciled ? 'yes' : 'no', i.category, i.status, i.notes])
     );
     downloadCSV(csv, 'invoices.csv');
     toast('Invoices exported');

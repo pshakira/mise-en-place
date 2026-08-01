@@ -181,7 +181,8 @@ label{font-size:11px;color:var(--text2);margin-bottom:5px;display:block;letter-s
 
 /* Editable line rows (invoice lines, recipe ingredients) */
 .line-rows{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
-.line-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) 90px 90px 76px 34px;gap:7px;align-items:center}
+.line-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) 68px 86px 62px 128px 34px;gap:6px;align-items:center}
+.line-derived{font-size:11px;color:var(--text2);line-height:1.35;white-space:nowrap}
 .line-row-ing{grid-template-columns:minmax(0,1fr) 100px 70px 34px}
 .line-row select,.line-row input{width:100%;min-width:0}
 .line-total{font-size:12px;color:var(--text2);text-align:right;white-space:nowrap}
