@@ -10,7 +10,11 @@
   --bg:#070d14;--surface:#0c1520;--surface2:#111d29;--surface3:#182838;
   --border:#1b2b3b;--border2:#2b4257;
   --text:#e6f1f7;--text2:#8fa8bd;--text3:#5b7387;
-  --accent:#2ee6b0;--accent-dim:#062a22;--accent-strong:#5cf5c6;
+  /* Butter yellow. Warm enough to carry the restaurant's identity, pale enough
+     to stay legible on the near-black surfaces. Kept clearly distinct from
+     --warn below, which is a saturated amber, so "primary" never reads as
+     "needs attention". */
+  --accent:#f2e3a3;--accent-dim:#2b2411;--accent-strong:#fff3c4;
   --green:#34e0a1;--green-dim:#062a20;
   --blue:#4dd8f0;--blue-dim:#05222c;
   --red:#ff5c7a;--red-dim:#2b0a14;
@@ -21,7 +25,7 @@
   --shadow-sm:0 1px 2px rgba(0,0,0,.4);
   --shadow:0 2px 8px rgba(0,0,0,.45);
   --shadow-lg:0 24px 60px rgba(0,0,0,.6);
-  --ring:0 0 0 3px rgba(46,230,176,.18);
+  --ring:0 0 0 3px rgba(242,227,163,.16);
   --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   --r:8px;--r2:5px;
 }
@@ -101,8 +105,8 @@ h1{font-family:'Playfair Display',serif}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:var(--r2);font-size:12.5px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:background .12s,border-color .12s,color .12s,box-shadow .12s;font-family:'DM Sans',sans-serif;white-space:nowrap}
 /* Outlined rather than solid: on a dark panel a solid fill shouts, and these
    sit next to data that should hold the eye. */
-.btn-primary{background:var(--accent-dim);color:var(--accent);border-color:#1d6b56}
-.btn-primary:hover{background:#0a3a2f;border-color:var(--accent)}
+.btn-primary{background:var(--accent-dim);color:var(--accent);border-color:#6b5c26}
+.btn-primary:hover{background:#3d3417;border-color:var(--accent)}
 .btn-ghost{background:transparent;color:var(--text2);border-color:var(--border2)}
 .btn-ghost:hover{background:var(--surface2);color:var(--text)}
 .btn-danger{background:transparent;color:var(--red);border-color:#5a1e2e}
@@ -186,7 +190,7 @@ label{font-size:10.5px;color:var(--text2);margin-bottom:5px;display:block;letter
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .progress-bar{background:var(--surface3);border-radius:2px;height:6px;overflow:hidden;margin-top:6px}
-.progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--blue))}
+.progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),#d9b85c)}
 
 /* Allergen checkboxes */
 .allergen-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
