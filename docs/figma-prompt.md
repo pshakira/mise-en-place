@@ -1,4 +1,4 @@
-# Figma AI prompt — Mise en Place back office
+# Figma AI prompt — Taste Tool back office
 
 Paste the section below into Figma AI (Make / First Draft). It describes a real,
 working app rather than a hypothetical one, so the draft should match what the
@@ -11,7 +11,7 @@ add one screen at a time from the Screens section — each is self-contained.
 
 ## Product
 
-Design a desktop web app called **Mise en Place** — a back-office tool for a
+Design a desktop web app called **Taste Tool** — a back-office tool for a
 single independent Italian restaurant in Portugal. One primary user: the owner.
 It replaces a spreadsheet.
 
@@ -59,7 +59,7 @@ Buttons:
 ## Layout
 
 Fixed left sidebar, 236px, white, with a 1px right border. Contents top to bottom:
-- Wordmark "Mise en Place" in Playfair, amber, 20px; beneath it "BACK OFFICE" in
+- Wordmark "Taste Tool" in Playfair, amber, 20px; beneath it "BACK OFFICE" in
   10px uppercase muted letter-spaced text
 - Nav items with 16px line icons, grouped under muted uppercase section labels:
   **OPERATIONS** → Dashboard, Invoices, Suppliers, Price Changes ·

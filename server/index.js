@@ -49,7 +49,7 @@ async function start() {
   }
 
   storage.warnIfMisconfigured();
-  app.listen(PORT, () => console.log(`Mise en Place running on http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`Taste Tool running on http://localhost:${PORT}`));
 }
 
 start().catch(err => {

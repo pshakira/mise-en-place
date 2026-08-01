@@ -1,7 +1,8 @@
 # Product Requirements — Restaurant Back Office
 
 **Status:** draft, from intake interview on 2026-07-30
-**Working name:** Mise en Place — `OPEN:` final product name undecided
+**Product name:** Taste Tool — decided 2026-08-02, closing the open question
+that stood through the first two revisions
 **Current version:** 1.0.0, one commit, never yet run on the owner's machine
 
 Requirements are tagged `[Must]`, `[Should]` or `[Won't]` for this version.

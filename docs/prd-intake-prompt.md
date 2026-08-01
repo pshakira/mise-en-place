@@ -48,6 +48,10 @@ an unfinished rename from "Mise en Place" to "Restaurant OS 2.0" (README,
 server startup log). The directory is still `mise-en-place`. **The product name
 is therefore an open question for the PRD.**
 
+> **Resolved 2026-08-02:** the product is called **Taste Tool**. The paragraph
+> above is left as the record of what was true at intake — do not re-open the
+> naming question if this prompt is reused.
+
 **Modules shipped today:** Invoices (CRUD, status, filtering, CSV export),
 Suppliers (CRUD, spend tracking), Inventory (stock levels, min stock, cost, SKU,
 per-100g nutrition, EU allergens as a text array), Recipes (CRUD with

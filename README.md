@@ -1,4 +1,4 @@
-# Mise en Place — Restaurant Back Office
+# Taste Tool — Restaurant Back Office
 
 A full-stack restaurant management system built with Node.js + Express + PostgreSQL.
 
@@ -50,7 +50,7 @@ These are decisions, not accidents. Each has consequences.
 
 ```bash
 git clone <your-repo-url>
-cd mise-en-place
+cd taste-tool
 npm install
 ```
 
@@ -123,7 +123,7 @@ dropdb mise && createdb mise && npm run migrate
    - `NODE_ENV` — `production`
    - `ANTHROPIC_API_KEY` — optional, enables invoice extraction
 5. Railway detects `railway.json` and deploys automatically
-6. Your app gets a public URL like `https://mise-en-place-production.up.railway.app`
+6. Your app gets a public URL like `https://taste-tool-production.up.railway.app`
 
 Run `npm run migrate` against the production database before the first deploy —
 the server exits if the schema is behind.
@@ -167,7 +167,7 @@ fly deploy
 ## Project Structure
 
 ```
-mise-en-place/
+taste-tool/
 ├── server/
 │   ├── index.js          # Express app entry point
 │   ├── db.js             # Connection pool

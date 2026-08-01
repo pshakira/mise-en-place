@@ -1,5 +1,5 @@
 {
-  "name": "mise-en-place",
+  "name": "taste-tool",
   "version": "1.0.0",
   "description": "Restaurant back office management system",
   "main": "server/index.js",
