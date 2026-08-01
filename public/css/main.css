@@ -30,10 +30,12 @@
   --r:8px;--r2:5px;
 }
 body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;-webkit-font-smoothing:antialiased}
-h2,h3{font-family:'DM Sans',sans-serif;letter-spacing:-.2px}
-/* The serif survives only in the wordmark — it is the restaurant's identity, but
-   it fights the instrument-panel look everywhere else. */
-h1{font-family:'Playfair Display',serif}
+/* Space Grotesk for everything that names something — the wordmark, page titles,
+   card headings. Its flattened curves and cut terminals share a skeleton with
+   JetBrains Mono, so headings and figures look related instead of merely
+   adjacent. DM Sans stays for body copy and controls, where a neutral face is
+   easier to read at 12–13px. */
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;letter-spacing:-.4px}
 
 /* Figures are monospaced and tabular so columns of money line up digit for digit
    and a changing value does not shift the layout. */
@@ -43,7 +45,7 @@ h1{font-family:'Playfair Display',serif}
 .app{display:flex;height:100vh;overflow:hidden}
 .sidebar{width:224px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column}
 .sidebar-logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
-.sidebar-logo h1{font-size:19px;color:var(--accent);letter-spacing:.2px}
+.sidebar-logo h1{font-size:21px;font-weight:700;color:var(--accent);letter-spacing:-.7px}
 .sidebar-logo p{font-size:9.5px;color:var(--text3);margin-top:3px;letter-spacing:1.4px;text-transform:uppercase;font-family:var(--mono)}
 .nav{flex:1;padding:10px 8px;display:flex;flex-direction:column;gap:1px;overflow-y:auto}
 .nav-section{font-size:9.5px;text-transform:uppercase;letter-spacing:1.2px;color:var(--text3);padding:14px 12px 5px;font-family:var(--mono)}
@@ -64,7 +66,7 @@ h1{font-family:'Playfair Display',serif}
 .main{flex:1;overflow-y:auto;background:var(--bg)}
 .page{padding:22px 26px;max-width:1400px}
 .page-header{margin-bottom:18px}
-.page-header h2{font-size:21px;color:var(--text);font-weight:600}
+.page-header h2{font-size:23px;color:var(--text);font-weight:700;letter-spacing:-.6px}
 .page-header p{color:var(--text3);font-size:12px;margin-top:3px}
 
 /* Cards */
