@@ -181,17 +181,7 @@ const InventoryPage = {
       </div>
 
       <hr class="divider">
-      <p class="form-note">Nutritional values per 100 recipe units, for the edible portion.</p>
-      <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Calories (kcal)</label><input type="number" id="f-cal" value="${item?.cal ?? 0}"></div>
-        <div class="form-group"><label>Protein (g)</label><input type="number" id="f-protein" value="${item?.protein ?? 0}"></div>
-        <div class="form-group"><label>Carbohydrates (g)</label><input type="number" id="f-carbs" value="${item?.carbs ?? 0}"></div>
-      </div>
-      <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Fat (g)</label><input type="number" id="f-fat" value="${item?.fat ?? 0}"></div>
-        <div class="form-group"><label>Fiber (g)</label><input type="number" id="f-fiber" value="${item?.fiber ?? 0}"></div>
-        <div class="form-group"><label>Sodium (mg)</label><input type="number" id="f-sodium" value="${item?.sodium ?? 0}"></div>
-      </div>
+      ${this.nutritionSection(item)}
 
       <hr class="divider">
       <p class="form-note">Allergens present (EU 14). These propagate automatically to every recipe using this item.</p>
@@ -206,6 +196,51 @@ const InventoryPage = {
 
     // Set the derived-vs-typed state for the values just loaded.
     this.onPackChange();
+  },
+
+  // Nutrition is six fields that most items never need — an ingredient can be
+  // costed without any of them — so the section is collapsed rather than sitting
+  // between pricing and allergens demanding attention.
+  //
+  // <details> rather than a JS toggle: it collapses without script, is keyboard
+  // operable, and browser find-in-page can still open it.
+  //
+  // Opened by default when the item already has values, so editing never hides
+  // data that is actually there.
+  nutritionSection(item) {
+    const FIELDS = [
+      ['f-cal', 'Calories (kcal)', 'cal'],
+      ['f-protein', 'Protein (g)', 'protein'],
+      ['f-carbs', 'Carbohydrates (g)', 'carbs'],
+      ['f-fat', 'Fat (g)', 'fat'],
+      ['f-fiber', 'Fiber (g)', 'fiber'],
+      ['f-sodium', 'Sodium (mg)', 'sodium'],
+    ];
+
+    const entered = FIELDS.filter(([, , key]) => parseFloat(item?.[key]) > 0).length;
+    // Left blank rather than pre-filled with 0, so an untouched field reads as
+    // "not entered" instead of as a measured zero.
+    const input = ([id, label, key]) => `
+      <div class="form-group"><label>${label}</label>
+        <input type="number" id="${id}" step="0.01" placeholder="0"
+               value="${parseFloat(item?.[key]) > 0 ? item[key] : ''}"></div>`;
+
+    return `
+      <details class="collapse" ${entered ? 'open' : ''}>
+        <summary>
+          <span>Nutritional values <span class="text-sm">— optional</span></span>
+          <span class="collapse-badge">${entered
+            ? `${entered} of 6 set`
+            : 'none yet'}</span>
+        </summary>
+        <div class="collapse-body">
+          <p class="form-note">Per 100 recipe units, for the edible portion. Leave blank
+          if you don't have them — an item is costed without these, and you can add
+          them later. Blank counts as zero in recipe nutrition totals.</p>
+          <div class="form-row form-row-3 mb-14">${FIELDS.slice(0, 3).map(input).join('')}</div>
+          <div class="form-row form-row-3">${FIELDS.slice(3).map(input).join('')}</div>
+        </div>
+      </details>`;
   },
 
   // The sheet's Price/kg column is a formula in most rows and a hand-typed number
