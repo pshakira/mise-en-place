@@ -84,7 +84,7 @@ const DashboardPage = {
       </div>` : ''}
 
       ${unreconciled.length ? `
-      <div class="card mb-14" style="border-color:#3f1515">
+      <div class="card card-alert mb-14">
         <div class="flex-between">
           <div>
             <h3 style="font-size:15px">${unreconciled.length === 1
