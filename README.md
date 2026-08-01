@@ -24,7 +24,9 @@ These are decisions, not accidents. Each has consequences.
 | Rule | Consequence |
 |---|---|
 | **Units.** An item has a purchase unit, a recipe unit, and a conversion between them. | Buy a 5 kg sack, cook in grams, enter cost per kg. No weight↔volume conversion — an item is one or the other. |
-| **Cost is the latest purchase price.** Saving an invoice sets each item's cost from its most recent line. | A recipe's historical margin changes when an ingredient's price moves. Margins describe today's prices, never the past. |
+| **Pricing is entered as pack size + pack price.** Price per purchase unit is derived: `pack_price ÷ pack_quantity`. | Matches the Ingredients cost sheet's `=(1/B)*D`. Leave the pack fields empty to type a price per unit directly, as 12 of that sheet's 86 rows do. |
+| **IVA is recorded, not applied.** Stored as a fraction; entry accepts `6` or `0.06`. | Recipe costing is net of tax, matching the sheet — its recipe tabs look up price per unit and never multiply by IVA. |
+| **Cost is the latest purchase price.** Saving an invoice sets each item's cost from its most recent line. | A recipe's historical margin changes when an ingredient's price moves. Margins describe today's prices, never the past. **An invoice line overrides a manually derived pack price** — `cost_source` on each item says which writer currently owns the value. |
 | **Yield applies to cost, not nutrition.** | At 80% yield you buy 1.25 g for every 1 g cooked, so cost per recipe unit rises. Nutrition figures already describe the edible portion. |
 | **Stock lives in the ledger.** `inventory.stock` is a projection of `stock_movements`. | Stock changes through movements only — the inventory form shows it read-only. Service does not deplete stock, so variance against a physical count is expected. |
 | **Sub-recipe quantities are servings.** | "2 servings of tomato sauce", not "200 g". Cost and nutrition roll up recursively. |

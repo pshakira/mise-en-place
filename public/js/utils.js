@@ -2,7 +2,9 @@
 // reference — see docs/PRD.md §12 R1 before it drives a printed label.
 const ALLERGENS = ['Gluten','Crustaceans','Eggs','Fish','Peanuts','Soybeans','Milk','Nuts','Celery','Mustard','Sesame','Sulphites','Lupin','Molluscs'];
 
-const PURCHASE_UNITS = ['kg','g','L','mL','case','box','unit','dozen'];
+// 'lt' is included because that is the vocabulary the Ingredients cost sheet
+// uses; it is the same thing as 'L' and both are accepted.
+const PURCHASE_UNITS = ['kg','g','lt','L','mL','case','box','unit','dozen'];
 const RECIPE_UNITS = ['g','mL','unit'];
 
 // Cost and nutrition are computed on the server (server/lib/costing.js) and

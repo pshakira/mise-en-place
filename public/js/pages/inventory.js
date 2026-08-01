@@ -32,11 +32,12 @@ const InventoryPage = {
       <div class="card">
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr>
-            <th>Item</th><th>Category</th><th>Buy as</th><th>Cost / buy unit</th>
+            <th>Item</th><th>Category</th><th>Pack</th><th>Price / pack</th>
+            <th>Price / unit</th><th>IVA</th>
             <th>Cost / recipe unit</th><th>Yield</th><th>Stock</th><th>Min</th>
             <th>Allergens</th><th></th>
           </tr></thead>
-          <tbody id="inv-tbody"><tr><td colspan="10">${pageLoading()}</td></tr></tbody>
+          <tbody id="inv-tbody"><tr><td colspan="12">${pageLoading()}</td></tr></tbody>
         </table></div>
       </div>
     </div>`;
@@ -67,11 +68,22 @@ const InventoryPage = {
           const allergens = allergenTags((i.allergens || []).slice(0, 3), 'font-size:9px;margin:1px');
           const more = (i.allergens || []).length > 3 ? `<span class="text-sm">+${i.allergens.length - 3}</span>` : '';
           const traces = (i.traces || []).length ? `<span class="text-sm" title="May contain: ${i.traces.join(', ')}"> ⚠${i.traces.length}</span>` : '';
+          // Mirrors the sheet: pack size and pack price are what you type, the
+          // price per unit is the formula. The badge says which writer set it.
+          const pack = i.pack_quantity == null
+            ? '<span class="text-sm">—</span>'
+            : `${fmt(i.pack_quantity, 3).replace(/\.?0+$/, '')} ${i.purchase_unit}`;
+          const packPrice = i.pack_price == null ? '<span class="text-sm">—</span>' : fmtEur(i.pack_price);
+          const sourceTag = { invoice: 'from invoice', pack: 'derived', manual: 'entered' }[i.cost_source];
+
           return `<tr>
             <td class="strong">${i.name}${i.sku ? `<br><span class="text-sm">${i.sku}</span>` : ''}</td>
             <td><span class="tag tag-cat">${i.category || '—'}</span></td>
-            <td class="text-sm">${i.purchase_unit} → ${fmt(i.units_per_purchase, 0)} ${i.recipe_unit}</td>
-            <td>${fmtEur(i.cost)}</td>
+            <td class="text-sm">${pack}<br><span class="text-sm">→ ${fmt(i.units_per_purchase, 0)} ${i.recipe_unit}</span></td>
+            <td>${packPrice}</td>
+            <td>${fmtEur(i.cost)}<span class="text-sm"> /${i.purchase_unit}</span>
+                <br><span class="text-sm">${sourceTag}</span></td>
+            <td class="text-sm">${i.vat_rate == null ? '—' : fmt(i.vat_rate * 100, 0) + '%'}</td>
             <td title="Includes ${fmt(i.yield_percent,0)}% yield">${fmtUnitCost(i.cost_per_recipe_unit)}<span class="text-sm"> /${i.recipe_unit}</span></td>
             <td class="text-sm">${fmt(i.yield_percent, 0)}%</td>
             <td style="color:${i.low_stock?'var(--red)':'var(--text)'};font-weight:${i.low_stock?600:400}">
@@ -86,7 +98,7 @@ const InventoryPage = {
             </td>
           </tr>`;
         }).join('')
-      : '<tr><td colspan="10" class="empty-state">No items found</td></tr>';
+      : '<tr><td colspan="12" class="empty-state">No items found</td></tr>';
   },
 
   openForm(id) {
@@ -121,10 +133,32 @@ const InventoryPage = {
           <input type="number" id="f-conversion" value="${item?.units_per_purchase ?? 1000}" step="0.001" min="0.001">
         </div>
       </div>
+      <hr class="divider">
+      <p class="form-note">Pricing, entered the way the Ingredients cost sheet does it:
+      type the pack size and what the pack costs, and the price per unit is
+      calculated — <em>price ÷ quantity</em>. Leave the pack fields empty to type a
+      price per unit directly instead.</p>
       <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Cost per purchase unit (€)</label>
-          <input type="number" id="f-cost" value="${item?.cost ?? 0}" step="0.01">
-          <span class="form-hint">Overwritten by the latest invoice line for this item.</span>
+        <div class="form-group"><label>Pack quantity</label>
+          <input type="number" id="f-pack-qty" value="${item?.pack_quantity ?? ''}" step="0.001" min="0"
+                 placeholder="e.g. 0.125" oninput="InventoryPage.onPackChange()">
+          <span class="form-hint">Size of one pack, in purchase units.</span>
+        </div>
+        <div class="form-group"><label>Price per pack (€)</label>
+          <input type="number" id="f-pack-price" value="${item?.pack_price ?? ''}" step="0.001" min="0"
+                 placeholder="e.g. 0.83" oninput="InventoryPage.onPackChange()">
+          <span class="form-hint">Net of IVA, as printed on the invoice.</span>
+        </div>
+        <div class="form-group"><label>Price per purchase unit (€)</label>
+          <input type="number" id="f-cost" value="${item?.cost ?? 0}" step="0.0001">
+          <span class="form-hint" id="f-cost-hint"></span>
+        </div>
+      </div>
+      <div class="form-row form-row-3 mb-14">
+        <div class="form-group"><label>IVA %</label>
+          <input type="number" id="f-vat" value="${item?.vat_rate == null ? '' : fmt(item.vat_rate * 100, 0)}"
+                 step="0.1" min="0" max="100" placeholder="e.g. 6">
+          <span class="form-hint">Recorded only — not applied to recipe costing.</span>
         </div>
         <div class="form-group"><label>Yield % (as-purchased → edible)</label>
           <input type="number" id="f-yield" value="${item?.yield_percent ?? 100}" step="1" min="1" max="100">
@@ -132,7 +166,7 @@ const InventoryPage = {
         </div>
         <div class="form-group"><label>SKU / Ref</label><input id="f-sku" value="${item?.sku||''}" placeholder="Optional"></div>
       </div>
-      <div class="form-row form-row-2 mb-14">
+      <div class="form-row form-row-3 mb-14">
         <div class="form-group"><label>Min stock level (recipe units)</label>
           <input type="number" id="f-min-stock" value="${item?.min_stock ?? 0}" step="0.01">
         </div>
@@ -140,20 +174,14 @@ const InventoryPage = {
           <input value="${item ? fmt(item.stock, 2) + ' ' + item.recipe_unit : '0'}" disabled>
           <span class="form-hint">Set by stock movements, not edited here.</span>
         </div>
+        <div class="form-group"><label>Last updated</label>
+          <input value="${item?.updated_at ? fmtDate(item.updated_at) : '—'}" disabled>
+          <span class="form-hint">Set automatically on save.</span>
+        </div>
       </div>
 
       <hr class="divider">
-      <p class="form-note">Nutritional values per 100 recipe units, for the edible portion.</p>
-      <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Calories (kcal)</label><input type="number" id="f-cal" value="${item?.cal ?? 0}"></div>
-        <div class="form-group"><label>Protein (g)</label><input type="number" id="f-protein" value="${item?.protein ?? 0}"></div>
-        <div class="form-group"><label>Carbohydrates (g)</label><input type="number" id="f-carbs" value="${item?.carbs ?? 0}"></div>
-      </div>
-      <div class="form-row form-row-3 mb-14">
-        <div class="form-group"><label>Fat (g)</label><input type="number" id="f-fat" value="${item?.fat ?? 0}"></div>
-        <div class="form-group"><label>Fiber (g)</label><input type="number" id="f-fiber" value="${item?.fiber ?? 0}"></div>
-        <div class="form-group"><label>Sodium (mg)</label><input type="number" id="f-sodium" value="${item?.sodium ?? 0}"></div>
-      </div>
+      ${this.nutritionSection(item)}
 
       <hr class="divider">
       <p class="form-note">Allergens present (EU 14). These propagate automatically to every recipe using this item.</p>
@@ -165,9 +193,80 @@ const InventoryPage = {
         <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
         <button class="btn btn-primary" onclick="InventoryPage.save(${id||'null'})">Save Item</button>
       </div>`, { wide: true });
+
+    // Set the derived-vs-typed state for the values just loaded.
+    this.onPackChange();
+  },
+
+  // Nutrition is six fields that most items never need — an ingredient can be
+  // costed without any of them — so the section is collapsed rather than sitting
+  // between pricing and allergens demanding attention.
+  //
+  // <details> rather than a JS toggle: it collapses without script, is keyboard
+  // operable, and browser find-in-page can still open it.
+  //
+  // Opened by default when the item already has values, so editing never hides
+  // data that is actually there.
+  nutritionSection(item) {
+    const FIELDS = [
+      ['f-cal', 'Calories (kcal)', 'cal'],
+      ['f-protein', 'Protein (g)', 'protein'],
+      ['f-carbs', 'Carbohydrates (g)', 'carbs'],
+      ['f-fat', 'Fat (g)', 'fat'],
+      ['f-fiber', 'Fiber (g)', 'fiber'],
+      ['f-sodium', 'Sodium (mg)', 'sodium'],
+    ];
+
+    const entered = FIELDS.filter(([, , key]) => parseFloat(item?.[key]) > 0).length;
+    // Left blank rather than pre-filled with 0, so an untouched field reads as
+    // "not entered" instead of as a measured zero.
+    const input = ([id, label, key]) => `
+      <div class="form-group"><label>${label}</label>
+        <input type="number" id="${id}" step="0.01" placeholder="0"
+               value="${parseFloat(item?.[key]) > 0 ? item[key] : ''}"></div>`;
+
+    return `
+      <details class="collapse" ${entered ? 'open' : ''}>
+        <summary>
+          <span>Nutritional values <span class="text-sm">— optional</span></span>
+          <span class="collapse-badge">${entered
+            ? `${entered} of 6 set`
+            : 'none yet'}</span>
+        </summary>
+        <div class="collapse-body">
+          <p class="form-note">Per 100 recipe units, for the edible portion. Leave blank
+          if you don't have them — an item is costed without these, and you can add
+          them later. Blank counts as zero in recipe nutrition totals.</p>
+          <div class="form-row form-row-3 mb-14">${FIELDS.slice(0, 3).map(input).join('')}</div>
+          <div class="form-row form-row-3">${FIELDS.slice(3).map(input).join('')}</div>
+        </div>
+      </details>`;
+  },
+
+  // The sheet's Price/kg column is a formula in most rows and a hand-typed number
+  // in the rest. Same here: fill both pack fields and the price per unit is
+  // calculated and locked; leave either empty and you can type it yourself.
+  onPackChange() {
+    const qty = parseFloat(document.getElementById('f-pack-qty').value);
+    const price = parseFloat(document.getElementById('f-pack-price').value);
+    const costEl = document.getElementById('f-cost');
+    const hintEl = document.getElementById('f-cost-hint');
+    const derivable = Number.isFinite(qty) && qty > 0 && Number.isFinite(price);
+
+    costEl.disabled = derivable;
+    if (derivable) {
+      costEl.value = (price / qty).toFixed(4);
+      hintEl.textContent = `Calculated: ${fmtEur(price)} ÷ ${qty} = ${fmtEur(price / qty)} per unit.`;
+    } else {
+      hintEl.textContent = 'Typed directly. Fill both pack fields to calculate it instead.';
+    }
   },
 
   async save(id) {
+    const vatPercent = document.getElementById('f-vat').value;
+    const packQty = document.getElementById('f-pack-qty').value;
+    const packPrice = document.getElementById('f-pack-price').value;
+
     const data = {
       name: document.getElementById('f-name').value,
       category: document.getElementById('f-category').value,
@@ -177,6 +276,11 @@ const InventoryPage = {
       yield_percent: parseFloat(document.getElementById('f-yield').value) || 100,
       min_stock: parseFloat(document.getElementById('f-min-stock').value) || 0,
       cost: parseFloat(document.getElementById('f-cost').value) || 0,
+      pack_quantity: packQty === '' ? null : parseFloat(packQty),
+      pack_price: packPrice === '' ? null : parseFloat(packPrice),
+      // Sent as a fraction so the server never has to guess whether 6 means 6%
+      // or 600%. Its own normalisation stays for imports from the sheet.
+      vat_rate: vatPercent === '' ? null : parseFloat(vatPercent) / 100,
       sku: document.getElementById('f-sku').value,
       supplier_id: document.getElementById('f-supplier').value || null,
       cal: parseFloat(document.getElementById('f-cal').value) || 0,
@@ -298,13 +402,17 @@ const InventoryPage = {
 
   exportCSV() {
     const csv = toCSV(
-      ['Name','Category','Purchase unit','Recipe unit','Units per purchase','Yield %',
-       'Cost per purchase unit','Cost per recipe unit','Stock','Min stock',
-       'Cal/100','Protein','Carbs','Fat','Fiber','Sodium','Allergens','May contain'],
-      this.data.map(i => [i.name, i.category, i.purchase_unit, i.recipe_unit,
-        i.units_per_purchase, i.yield_percent, i.cost, fmt(i.cost_per_recipe_unit, 4),
+      ['Name','Category','Pack quantity','Purchase unit','Price per pack',
+       'Price per purchase unit','Price source','IVA %','Recipe unit',
+       'Units per purchase','Yield %','Cost per recipe unit','Stock','Min stock',
+       'Cal/100','Protein','Carbs','Fat','Fiber','Sodium','Allergens','May contain',
+       'Last updated'],
+      this.data.map(i => [i.name, i.category, i.pack_quantity, i.purchase_unit,
+        i.pack_price, i.cost, i.cost_source,
+        i.vat_rate == null ? '' : fmt(i.vat_rate * 100, 1), i.recipe_unit,
+        i.units_per_purchase, i.yield_percent, fmt(i.cost_per_recipe_unit, 4),
         i.stock, i.min_stock, i.cal, i.protein, i.carbs, i.fat, i.fiber, i.sodium,
-        (i.allergens||[]).join('; '), (i.traces||[]).join('; ')])
+        (i.allergens||[]).join('; '), (i.traces||[]).join('; '), fmtDate(i.updated_at)])
     );
     downloadCSV(csv, 'inventory.csv');
     toast('Inventory exported');
