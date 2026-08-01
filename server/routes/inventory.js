@@ -3,25 +3,40 @@ const router = express.Router();
 const { pool } = require('../db');
 const { sendError } = require('../lib/http');
 const { costPerRecipeUnit, num } = require('../lib/costing');
+const { derivePackUnitPrice, normalizeVatRate, normalizeUnit } = require('../lib/pricing');
 
 // Columns the client may set. stock is deliberately absent: it is derived from
 // the movement ledger, so it changes through /api/stock/movements only.
 const WRITABLE = [
   'name', 'category', 'purchase_unit', 'recipe_unit', 'units_per_purchase',
   'yield_percent', 'min_stock', 'cost', 'sku', 'supplier_id',
+  'pack_quantity', 'pack_price', 'vat_rate',
   'cal', 'protein', 'carbs', 'fat', 'fiber', 'sodium', 'allergens', 'traces',
 ];
 
 function readBody(body) {
+  const packQuantity = body.pack_quantity === '' || body.pack_quantity == null
+    ? null : num(body.pack_quantity);
+  const packPrice = body.pack_price === '' || body.pack_price == null
+    ? null : num(body.pack_price);
+
+  // Mirrors the sheet's column E, which is a formula in 73 of 86 rows and a
+  // hand-typed number in the rest. Derive when the pack is described; otherwise
+  // keep whatever price per unit was entered directly.
+  const derived = derivePackUnitPrice(packQuantity, packPrice);
+
   return {
     name: body.name,
     category: body.category,
-    purchase_unit: body.purchase_unit || 'kg',
-    recipe_unit: body.recipe_unit || 'g',
+    purchase_unit: normalizeUnit(body.purchase_unit, 'kg'),
+    recipe_unit: normalizeUnit(body.recipe_unit, 'g'),
     units_per_purchase: num(body.units_per_purchase) || 1,
     yield_percent: num(body.yield_percent) || 100,
     min_stock: num(body.min_stock),
-    cost: num(body.cost),
+    cost: derived === null ? num(body.cost) : derived,
+    pack_quantity: packQuantity,
+    pack_price: packPrice,
+    vat_rate: normalizeVatRate(body.vat_rate),
     sku: body.sku,
     supplier_id: body.supplier_id || null,
     cal: num(body.cal),
@@ -37,10 +52,21 @@ function readBody(body) {
 
 // Adds the derived cost per recipe unit — the number that actually drives recipe
 // costing, and the one worth showing next to the raw purchase price.
+//
+// cost_source tells the UI which of the three writers currently owns `cost`, so
+// a screen can explain why a number it did not accept is showing:
+//   invoice — the latest invoice line set it, and it wins over manual entry
+//   pack    — derived from pack size and pack price, the sheet's formula
+//   manual  — typed in directly, as the sheet's 12 formula-less rows do
 function decorate(row) {
+  const fromPack = derivePackUnitPrice(row.pack_quantity, row.pack_price);
+  const matchesPack = fromPack !== null && Math.abs(fromPack - num(row.cost)) < 1e-9;
+
   return {
     ...row,
     cost_per_recipe_unit: costPerRecipeUnit(row),
+    pack_unit_price: fromPack,
+    cost_source: fromPack === null ? 'manual' : (matchesPack ? 'pack' : 'invoice'),
     low_stock: num(row.stock) <= num(row.min_stock),
   };
 }

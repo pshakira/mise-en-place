@@ -7,7 +7,7 @@
     "start": "node server/index.js",
     "dev": "nodemon server/index.js",
     "migrate": "node server/migrate.js",
-    "test": "node --test test/costing.test.js",
+    "test": "node --test test/costing.test.js test/pricing.test.js",
     "smoke": "node test/smoke.js"
   },
   "dependencies": {
