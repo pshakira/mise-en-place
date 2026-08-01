@@ -32,7 +32,7 @@ const InvoicesPage = {
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr>
             <th>Invoice #</th><th>Supplier</th><th>Date</th><th>Due</th>
-            <th>Net</th><th>IVA</th><th>To pay</th><th>Lines</th>
+            <th>Net</th><th>IVA</th><th>To pay</th><th>Items</th>
             <th>Category</th><th>Status</th><th></th>
           </tr></thead>
           <tbody id="inv-tbody"><tr><td colspan="11">${pageLoading()}</td></tr></tbody>
@@ -80,14 +80,14 @@ const InvoicesPage = {
           <td>${i.supplier_name || '<span class="text-sm">— none —</span>'}</td>
           <td>${fmtDate(i.date)}</td>
           <td style="color:${i.status==='Overdue'?'var(--red)':'inherit'}">${fmtDate(i.due)}</td>
-          <td>${fmtEur(i.amount)}</td>
+          <td>${fmtEur(i.amount)}
+            ${!i.reconciled ? `<br><span class="cell-warn"
+                 title="The header total says ${fmtEur(i.amount)}, but the line items add up to ${fmtEur(i.lines_total)}.">
+                 lines: ${fmtEur(i.lines_total)}</span>` : ''}
+          </td>
           <td class="text-sm">${fmtEur(i.vat_total)}</td>
           <td class="strong">${fmtEur(i.total_to_pay)}</td>
-          <td class="text-sm">
-            ${parseInt(i.line_count, 10) || 0}
-            ${!i.reconciled ? `<span class="tag tag-overdue" style="font-size:9px"
-                 title="Lines total ${fmtEur(i.lines_total)} does not match the header total">≠ ${fmtEur(i.lines_total)}</span>` : ''}
-          </td>
+          <td class="text-sm">${parseInt(i.line_count, 10) || 0}</td>
           <td><span class="tag tag-cat">${i.category || '—'}</span></td>
           <td>${statusTag(i.status)}</td>
           <td>

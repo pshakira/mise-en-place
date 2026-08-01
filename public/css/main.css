@@ -183,6 +183,9 @@ label{font-size:11px;color:var(--text2);margin-bottom:5px;display:block;letter-s
 .line-rows{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
 .line-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) 68px 86px 62px 128px 34px;gap:6px;align-items:center}
 .line-derived{font-size:11px;color:var(--text2);line-height:1.35;white-space:nowrap}
+/* A contradiction shown against the figure it contradicts, rather than in a
+   column of its own where it reads as unrelated data. */
+.cell-warn{font-size:10px;color:var(--red);white-space:nowrap}
 .line-row-ing{grid-template-columns:minmax(0,1fr) 100px 70px 34px}
 .line-row select,.line-row input{width:100%;min-width:0}
 .line-total{font-size:12px;color:var(--text2);text-align:right;white-space:nowrap}
