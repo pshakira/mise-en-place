@@ -85,9 +85,11 @@ function fmtDate(value) {
   return String(value).split('T')[0];
 }
 
+// The dot carries the colour and the word carries the meaning, so the status is
+// still readable if the two hues are hard to tell apart.
 function statusTag(status) {
   const cls = { Paid: 'tag-paid', Pending: 'tag-pending', Overdue: 'tag-overdue' }[status] || 'tag-cat';
-  return `<span class="tag ${cls}">${status}</span>`;
+  return `<span class="tag ${cls}"><span class="status-dot"></span>${String(status || '').toUpperCase()}</span>`;
 }
 
 function allergenTags(list, extraStyle = '') {

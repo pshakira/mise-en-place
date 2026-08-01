@@ -32,9 +32,10 @@ const InventoryPage = {
       <div class="card">
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr>
-            <th>Item</th><th>Category</th><th>Pack</th><th>Price / pack</th>
-            <th>Price / unit</th><th>IVA</th>
-            <th>Cost / recipe unit</th><th>Yield</th><th>Stock</th><th>Min</th>
+            <th>Item</th><th>Category</th><th class="num">Pack</th><th class="num">Price / pack</th>
+            <th class="num">Price / unit</th><th class="num">IVA</th>
+            <th class="num">Cost / recipe unit</th><th class="num">Yield</th>
+            <th class="num">Stock</th><th class="num">Min</th>
             <th>Allergens</th><th></th>
           </tr></thead>
           <tbody id="inv-tbody"><tr><td colspan="12">${pageLoading()}</td></tr></tbody>
@@ -79,17 +80,17 @@ const InventoryPage = {
           return `<tr>
             <td class="strong">${i.name}${i.sku ? `<br><span class="text-sm">${i.sku}</span>` : ''}</td>
             <td><span class="tag tag-cat">${i.category || '—'}</span></td>
-            <td class="text-sm">${pack}<br><span class="text-sm">→ ${fmt(i.units_per_purchase, 0)} ${i.recipe_unit}</span></td>
-            <td>${packPrice}</td>
-            <td>${fmtEur(i.cost)}<span class="text-sm"> /${i.purchase_unit}</span>
+            <td class="num text-sm">${pack}<br><span class="text-sm">→ ${fmt(i.units_per_purchase, 0)} ${i.recipe_unit}</span></td>
+            <td class="num">${packPrice}</td>
+            <td class="num">${fmtEur(i.cost)}<span class="text-sm"> /${i.purchase_unit}</span>
                 <br><span class="text-sm">${sourceTag}</span></td>
-            <td class="text-sm">${i.vat_rate == null ? '—' : fmt(i.vat_rate * 100, 0) + '%'}</td>
-            <td title="Includes ${fmt(i.yield_percent,0)}% yield">${fmtUnitCost(i.cost_per_recipe_unit)}<span class="text-sm"> /${i.recipe_unit}</span></td>
-            <td class="text-sm">${fmt(i.yield_percent, 0)}%</td>
-            <td style="color:${i.low_stock?'var(--red)':'var(--text)'};font-weight:${i.low_stock?600:400}">
+            <td class="num text-sm">${i.vat_rate == null ? '—' : fmt(i.vat_rate * 100, 0) + '%'}</td>
+            <td class="num" title="Includes ${fmt(i.yield_percent,0)}% yield">${fmtUnitCost(i.cost_per_recipe_unit)}<span class="text-sm"> /${i.recipe_unit}</span></td>
+            <td class="num text-sm">${fmt(i.yield_percent, 0)}%</td>
+            <td class="num" style="color:${i.low_stock?'var(--red)':'var(--text)'};font-weight:${i.low_stock?600:400}">
               ${fmt(i.stock, 1)} ${i.recipe_unit}${i.low_stock?' ⚠':''}
             </td>
-            <td class="text-sm">${fmt(i.min_stock, 1)}</td>
+            <td class="num text-sm">${fmt(i.min_stock, 1)}</td>
             <td style="white-space:normal;max-width:130px">${allergens}${more}${traces}</td>
             <td>
               <button class="btn btn-ghost btn-sm" onclick="InventoryPage.openStock(${i.id})">Stock</button>
@@ -318,7 +319,7 @@ const InventoryPage = {
       <h3>${item.name} — Stock</h3>
       <div class="card-sm mb-14">
         <div class="stat-label">Current level</div>
-        <div style="font-size:20px;font-family:'Playfair Display',serif">
+        <div style="font-size:20px;font-family:var(--mono)">
           ${fmt(item.stock, 2)} <span class="text-sm">${item.recipe_unit}</span>
         </div>
       </div>

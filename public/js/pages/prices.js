@@ -33,12 +33,12 @@ const PricesPage = {
           </p>
         </div>
       </div>
-      <div id="price-summary" class="grid-3 mb-18"></div>
+      <div id="price-summary" class="metric-strip"></div>
       <div class="card">
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr>
-            <th>Item</th><th>Supplier</th><th>Previous</th><th>Current</th>
-            <th>Change</th><th>%</th><th>Since</th><th></th>
+            <th>Item</th><th>Supplier</th><th class="num">Previous</th><th class="num">Current</th>
+            <th class="num">Change</th><th class="num">%</th><th class="num">Since</th><th></th>
           </tr></thead>
           <tbody id="price-tbody"><tr><td colspan="8">${pageLoading()}</td></tr></tbody>
         </table></div>
@@ -66,15 +66,23 @@ const PricesPage = {
       .filter(c => c.delta_percent !== null)
       .sort((a, b) => Math.abs(parseFloat(b.delta_percent)) - Math.abs(parseFloat(a.delta_percent)))[0];
 
+    // Money impact, not just a count: a 30% rise on parsley matters less than a
+    // 3% rise on the thing you buy 40kg of.
+    const exposure = rises.reduce((s, c) => s + Math.abs(parseFloat(c.delta || 0)), 0);
+
     document.getElementById('price-summary').innerHTML = `
-      <div class="card-sm"><div class="stat-label">Price rises</div>
-        <div style="font-size:20px;font-family:'Playfair Display',serif;color:var(--red)">${rises.length}</div></div>
-      <div class="card-sm"><div class="stat-label">Price falls</div>
-        <div style="font-size:20px;font-family:'Playfair Display',serif;color:var(--green)">${falls.length}</div></div>
-      <div class="card-sm"><div class="stat-label">Biggest move</div>
-        <div style="font-size:20px;font-family:'Playfair Display',serif">
-          ${biggest ? fmtPct(biggest.delta_percent) : '—'}</div>
-        ${biggest ? `<div class="text-sm">${biggest.item_name}</div>` : ''}</div>`;
+      <div class="metric ${rises.length ? 'metric-bad' : 'metric-ok'}">
+        <div class="metric-label">Price rises</div>
+        <div class="metric-value">${rises.length}</div></div>
+      <div class="metric ${falls.length ? 'metric-ok' : ''}">
+        <div class="metric-label">Price falls</div>
+        <div class="metric-value">${falls.length}</div></div>
+      <div class="metric"><div class="metric-label">Biggest move</div>
+        <div class="metric-value">${biggest ? fmtPct(biggest.delta_percent) : '—'}</div>
+        ${biggest ? `<div class="metric-note">${biggest.item_name}</div>` : ''}</div>
+      <div class="metric"><div class="metric-label">Added cost / unit</div>
+        <div class="metric-value">${fmtEur(exposure)}</div>
+        <div class="metric-note">summed across rises</div></div>`;
   },
 
   renderTable() {
@@ -92,11 +100,11 @@ const PricesPage = {
       return `<tr>
         <td class="strong">${c.item_name}<br><span class="text-sm">per ${c.purchase_unit}</span></td>
         <td>${c.supplier_name}</td>
-        <td>${fmtEur(c.previous_price)}<br><span class="text-sm">${fmtDate(c.previous_date)}</span></td>
-        <td class="strong">${fmtEur(c.current_price)}<br><span class="text-sm">${fmtDate(c.current_date)}</span></td>
-        <td style="color:${colour}">${delta > 0 ? '+' : ''}${fmtEur(delta)}</td>
-        <td style="color:${colour};font-weight:600">${fmtPct(c.delta_percent)}</td>
-        <td class="text-sm">${c.current_invoice_num || '—'}</td>
+        <td class="num">${fmtEur(c.previous_price)}<br><span class="text-sm">${fmtDate(c.previous_date)}</span></td>
+        <td class="num strong">${fmtEur(c.current_price)}<br><span class="text-sm">${fmtDate(c.current_date)}</span></td>
+        <td class="num" style="color:${colour}">${delta > 0 ? '+' : ''}${fmtEur(delta)}</td>
+        <td class="num" style="color:${colour};font-weight:600">${fmtPct(c.delta_percent)}</td>
+        <td class="num text-sm">${c.current_invoice_num || '—'}</td>
         <td><button class="btn btn-ghost btn-sm" onclick="PricesPage.openHistory(${c.item_id}, '${String(c.item_name).replace(/'/g, "\\'")}')">History</button></td>
       </tr>`;
     }).join('');

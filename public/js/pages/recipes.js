@@ -64,7 +64,7 @@ const RecipesPage = {
       // A cycle means the rollup could not run; say so instead of showing zeros.
       if (!r.computed) {
         return `<div class="recipe-card">
-          <div class="recipe-card-header"><div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--accent)">${r.name}</div></div>
+          <div class="recipe-card-header"><div style="font-weight:600;font-size:15px;color:var(--accent)">${r.name}</div></div>
           <div class="recipe-card-body">
             <p style="color:var(--red);font-size:12px">${r.cycle_error || 'Could not be costed.'}</p>
             <div style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="RecipesPage.openForm(${r.id})">Fix ingredients</button></div>
@@ -80,13 +80,13 @@ const RecipesPage = {
         <div class="recipe-card-header">
           <div class="flex-between">
             <div>
-              <div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--accent)">${r.name}</div>
+              <div style="font-weight:600;font-size:15px;color:var(--accent)">${r.name}</div>
               <div class="text-sm" style="margin-top:2px;text-transform:uppercase;letter-spacing:.5px">
                 ${r.category || '—'} · ${r.servings} srv · ${r.time_minutes||'?'}min${subCount ? ` · ${subCount} sub` : ''}
               </div>
             </div>
             <div style="text-align:right">
-              <div style="font-size:18px;font-family:'Playfair Display',serif">${Math.round(c.per_serving.cal)}</div>
+              <div style="font-size:18px;font-family:var(--mono)">${Math.round(c.per_serving.cal)}</div>
               <div class="text-sm">kcal/srv</div>
             </div>
           </div>
@@ -138,7 +138,7 @@ const RecipesPage = {
           <h3 style="font-size:22px;margin-bottom:2px">${r.name}</h3>
           <p class="text-sm">${r.category || '—'} · ${r.servings} servings · ${r.time_minutes||'?'} min</p>
         </div>
-        ${r.price ? `<div style="text-align:right"><div style="font-size:18px;font-family:'Playfair Display',serif;color:var(--accent)">${fmtEur(r.price)}</div><div class="text-sm">menu price</div></div>` : ''}
+        ${r.price ? `<div style="text-align:right"><div style="font-size:18px;font-family:var(--mono);color:var(--accent)">${fmtEur(r.price)}</div><div class="text-sm">menu price</div></div>` : ''}
       </div>
       ${r.description ? `<p style="color:var(--text2);font-size:13px;margin-bottom:16px">${r.description}</p>` : ''}
 
@@ -157,7 +157,7 @@ const RecipesPage = {
 
       <p class="text-sm" style="text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Nutrition per Serving</p>
       <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:16px;margin-bottom:14px">
-        <div style="font-size:20px;font-weight:600;font-family:'Playfair Display',serif;margin-bottom:10px">${Math.round(c.per_serving.cal)} <span class="text-sm">kcal per serving</span></div>
+        <div style="font-size:20px;font-weight:600;font-family:var(--mono);margin-bottom:10px">${Math.round(c.per_serving.cal)} <span class="text-sm">kcal per serving</span></div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;font-size:11px">
           ${[['Protein',c.per_serving.protein,'g','var(--blue)'],['Carbs',c.per_serving.carbs,'g','var(--green)'],['Fat',c.per_serving.fat,'g','var(--accent)'],['Fiber',c.per_serving.fiber,'g','var(--purple)'],['Sodium',c.per_serving.sodium,'mg','var(--red)']].map(([l,v,u,col])=>
             `<div style="text-align:center"><div style="font-size:16px;font-weight:600;color:${col}">${fmt(v, 1)}</div><div class="text-sm">${l} (${u})</div></div>`).join('')}
@@ -165,9 +165,9 @@ const RecipesPage = {
       </div>
 
       ${margin !== null ? `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
-        <div class="card-sm"><div class="stat-label">Cost/serving</div><div style="font-size:16px;font-family:'Playfair Display',serif">${fmtEur(c.per_serving.cost)}</div></div>
-        <div class="card-sm"><div class="stat-label">Menu price</div><div style="font-size:16px;font-family:'Playfair Display',serif;color:var(--accent)">${fmtEur(r.price)}</div></div>
-        <div class="card-sm"><div class="stat-label">Gross margin</div><div style="font-size:16px;font-family:'Playfair Display',serif;color:${this.marginColour(margin)}">${fmt(margin, 1)}%</div></div>
+        <div class="card-sm"><div class="stat-label">Cost/serving</div><div style="font-size:16px;font-family:var(--mono)">${fmtEur(c.per_serving.cost)}</div></div>
+        <div class="card-sm"><div class="stat-label">Menu price</div><div style="font-size:16px;font-family:var(--mono);color:var(--accent)">${fmtEur(r.price)}</div></div>
+        <div class="card-sm"><div class="stat-label">Gross margin</div><div style="font-size:16px;font-family:var(--mono);color:${this.marginColour(margin)}">${fmt(margin, 1)}%</div></div>
       </div>` : ''}
 
       <p class="text-sm" style="text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Allergen Declaration</p>

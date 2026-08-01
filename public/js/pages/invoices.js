@@ -16,7 +16,7 @@ const InvoicesPage = {
           <button class="btn btn-primary" onclick="InvoicesPage.openForm()">+ Add Invoice</button>
         </div>
       </div>
-      <div class="grid-3 mb-18" id="inv-stats"></div>
+      <div class="metric-strip" id="inv-stats"></div>
       <div class="card">
         <div class="flex gap-8 mb-14" style="flex-wrap:wrap">
           <div class="searchbar" style="flex:1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -31,8 +31,8 @@ const InvoicesPage = {
         </div>
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr>
-            <th>Invoice #</th><th>Supplier</th><th>Date</th><th>Due</th>
-            <th>Net</th><th>IVA</th><th>To pay</th><th>Items</th>
+            <th>Invoice #</th><th>Supplier</th><th class="num">Date</th><th class="num">Due</th>
+            <th class="num">Net</th><th class="num">IVA</th><th class="num">To pay</th><th class="num">Items</th>
             <th>Category</th><th>Status</th><th></th>
           </tr></thead>
           <tbody id="inv-tbody"><tr><td colspan="11">${pageLoading()}</td></tr></tbody>
@@ -63,31 +63,47 @@ const InvoicesPage = {
   },
 
   renderStats() {
-    const total = this.data.reduce((s, i) => s + parseFloat(i.amount || 0), 0);
-    const pending = this.data.filter(i => i.status === 'Pending').reduce((s, i) => s + parseFloat(i.amount || 0), 0);
-    const overdue = this.data.filter(i => i.status === 'Overdue').reduce((s, i) => s + parseFloat(i.amount || 0), 0);
+    const sum = (rows, field) => rows.reduce((s, i) => s + parseFloat(i[field] || 0), 0);
+    const net = sum(this.data, 'amount');
+    const vat = sum(this.data, 'vat_total');
+    const due = sum(this.data, 'total_to_pay');
+    const pending = sum(this.data.filter(i => i.status === 'Pending'), 'total_to_pay');
+    const overdue = sum(this.data.filter(i => i.status === 'Overdue'), 'total_to_pay');
+    const unreconciled = this.data.filter(i => !i.reconciled).length;
+
     document.getElementById('inv-stats').innerHTML = `
-      <div class="card-sm"><div class="stat-label">Total Invoiced</div><div style="font-size:20px;font-family:'Playfair Display',serif">${fmtEur(total)}</div></div>
-      <div class="card-sm"><div class="stat-label">Pending</div><div style="font-size:20px;font-family:'Playfair Display',serif;color:var(--accent)">${fmtEur(pending)}</div></div>
-      <div class="card-sm"><div class="stat-label">Overdue</div><div style="font-size:20px;font-family:'Playfair Display',serif;color:var(--red)">${fmtEur(overdue)}</div></div>`;
+      <div class="metric"><div class="metric-label">Net invoiced</div>
+        <div class="metric-value">${fmtEur(net)}</div>
+        <div class="metric-note">${this.data.length} invoice${this.data.length === 1 ? '' : 's'}</div></div>
+      <div class="metric"><div class="metric-label">IVA</div>
+        <div class="metric-value">${fmtEur(vat)}</div></div>
+      <div class="metric"><div class="metric-label">Total to pay</div>
+        <div class="metric-value">${fmtEur(due)}</div></div>
+      <div class="metric ${pending ? 'metric-warn' : ''}"><div class="metric-label">Pending</div>
+        <div class="metric-value">${fmtEur(pending)}</div></div>
+      <div class="metric ${overdue ? 'metric-bad' : ''}"><div class="metric-label">Overdue</div>
+        <div class="metric-value">${fmtEur(overdue)}</div></div>
+      <div class="metric ${unreconciled ? 'metric-bad' : 'metric-ok'}"><div class="metric-label">Reconciled</div>
+        <div class="metric-value">${this.data.length - unreconciled}/${this.data.length}</div>
+        ${unreconciled ? `<div class="metric-note">${unreconciled} disagree</div>` : ''}</div>`;
   },
 
   renderTable() {
     const rows = this.filtered();
     document.getElementById('inv-tbody').innerHTML = rows.length
       ? rows.map(i => `<tr>
-          <td class="strong">${i.num || '—'}</td>
+          <td class="strong num" style="text-align:left;color:var(--accent)">${i.num || '—'}</td>
           <td>${i.supplier_name || '<span class="text-sm">— none —</span>'}</td>
-          <td>${fmtDate(i.date)}</td>
-          <td style="color:${i.status==='Overdue'?'var(--red)':'inherit'}">${fmtDate(i.due)}</td>
-          <td>${fmtEur(i.amount)}
+          <td class="num">${fmtDate(i.date)}</td>
+          <td class="num" style="color:${i.status==='Overdue'?'var(--red)':'inherit'}">${fmtDate(i.due)}</td>
+          <td class="num">${fmtEur(i.amount)}
             ${!i.reconciled ? `<br><span class="cell-warn"
                  title="The header total says ${fmtEur(i.amount)}, but the line items add up to ${fmtEur(i.lines_total)}.">
                  lines: ${fmtEur(i.lines_total)}</span>` : ''}
           </td>
-          <td class="text-sm">${fmtEur(i.vat_total)}</td>
-          <td class="strong">${fmtEur(i.total_to_pay)}</td>
-          <td class="text-sm">${parseInt(i.line_count, 10) || 0}</td>
+          <td class="num text-sm">${fmtEur(i.vat_total)}</td>
+          <td class="num strong">${fmtEur(i.total_to_pay)}</td>
+          <td class="num text-sm">${parseInt(i.line_count, 10) || 0}</td>
           <td><span class="tag tag-cat">${i.category || '—'}</span></td>
           <td>${statusTag(i.status)}</td>
           <td>
